@@ -18,7 +18,10 @@ local.properties
 local.properties
 build*.log
 
-# Signing secrets — never commit
-signing/
+# Signing secrets — never commit plaintext keystore or credentials.
+# Only the openssl-encrypted keystore (base64 text) is committed; CI
+# decrypts it with the KEYSTORE_PASSWORD Actions secret.
+signing/*
+!signing/*.jks.enc
 *.jks
 *.keystore

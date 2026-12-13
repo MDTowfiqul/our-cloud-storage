@@ -167,3 +167,27 @@ so git push is strongly preferred).
 - v0.1.1 will NOT install over v0.1.0 (different cert): one-time
   uninstall/reinstall; Telegram-side files safe, local session/settings lost.
   Future updates will install over cleanly.
+- Source changes pushed 2026-12-14: commit 3fefcf3 (45 files), verified
+  remotely (AppLinks). This triggered run #2 with the OLD workflow
+  (ephemeral debug signing) — do NOT deliver that artifact. Signed build
+  happens after secrets + workflow update via browser (run #3+).
+- Signing delivery changed to SINGLE-SECRET design (2026-12-14): transcribing
+  the 5 KB KEYSTORE_BASE64 through the browser was too error-prone. Instead
+  the keystore is committed openssl-encrypted at
+  signing/our-cloud-storage.jks.enc (aes-256-cbc, pbkdf2, salt; base64 text
+  output so the UTF-8-only connector snapshot can push it; 5,225 bytes).
+  Encryption passphrase = the keystore password itself (32 chars, randomly
+  generated — strong enough for a public-repo encrypted blob; pbkdf2 slows
+  guessing). Decrypt round-trip verified locally: byte-identical .jks
+  (sha256 8c7397ecaec4e64331d68039c5e5022aaf85041a6e1ee853bf698c361d1a808d).
+  .gitignore: signing/* ignored except !signing/*.jks.enc; plaintext .jks and
+  credentials.json remain local-only (verified with git check-ignore).
+  Workflow now decrypts with the ONE Actions secret KEYSTORE_PASSWORD
+  (fails loudly if empty), KEY_ALIAS=ourcloudstorage hardcoded,
+  KEY_PASSWORD = same secret (key and store passwords are identical).
+  Browser steps reduced to: add secret KEYSTORE_PASSWORD + replace
+  .github/workflows/build.yml with the prepared content
+  (~/workspace/your_files/our-cloud-storage/build-workflow-v0.1.1.yml).
+  BACKUP WARNING REMAINS: Towfiqul must back up signing/credentials.json
+  (the password) somewhere safe — the encrypted keystore in the repo is
+  useless without it, and losing it means no in-place updates ever again.
