@@ -44,7 +44,7 @@ include(":ui")
 // Surface build failures in the Actions job summary / annotations so they are
 // visible without admin log access (public repo). Harmless locally.
 gradle.buildFinished {
-    val failure = result.failure
+    val failure = it.failure
     if (failure != null && System.getenv("GITHUB_ACTIONS") == "true") {
         val details = generateSequence(failure) { it.cause }
             .joinToString("\n--- caused by ---\n") { it.message ?: it.toString() }
