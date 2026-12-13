@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android arm64 debug APK
+    name: Android arm64 signed APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,9 +46,30 @@ jobs:
           GRADLE_OPTS: "-Xmx4g"
         run: gradle :android:testDebugUnitTest --no-daemon --console=plain
 
-      - name: Assemble arm64 debug APK
+      # Single-secret signing: the keystore is committed openssl-encrypted
+      # (signing/our-cloud-storage.jks.enc, aes-256-cbc/pbkdf2/salt, base64
+      # text); only KEYSTORE_PASSWORD is an Actions secret.
+      - name: Decrypt signing keystore
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_PASSWORD secret is missing; refusing to build with an ephemeral debug key."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -base64 \
+            -in signing/our-cloud-storage.jks.enc \
+            -out "$RUNNER_TEMP/our-cloud-storage.jks" \
+            -pass env:KEYSTORE_PASSWORD
+          test -s "$RUNNER_TEMP/our-cloud-storage.jks"
+
+      - name: Assemble arm64 signed APK
         env:
           GRADLE_OPTS: "-Xmx4g"
+          KEYSTORE_FILE: ${{ runner.temp }}/our-cloud-storage.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ourcloudstorage
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle :android:assembleDebug -Pabi=arm64-v8a --no-daemon --console=plain
 
       - name: Show APK info
