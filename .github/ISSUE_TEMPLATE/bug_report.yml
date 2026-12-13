@@ -13,9 +13,9 @@ body:
     attributes:
       label: Before reporting
       options:
-        - label: I searched [existing issues](https://github.com/Mahmud0808/TeleDrive/issues?q=is%3Aissue) and this is not a duplicate
+        - label: I searched [existing issues](https://github.com/MDTowfiqul/our-cloud-storage/issues?q=is%3Aissue) and this is not a duplicate
           required: true
-        - label: I am on the latest [release](https://github.com/Mahmud0808/TeleDrive/releases/latest)
+        - label: I am on the latest [release](https://github.com/MDTowfiqul/our-cloud-storage/releases/latest)
           required: true
 
   - type: textarea

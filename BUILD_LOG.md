@@ -83,3 +83,87 @@ so git push is strongly preferred).
    TDLib native loads only after credentials, so onboarding should compose).
 4. Phase 2: Books reader, Courses/Lectures, Photos/People, App Backups,
    Vault, Tools, Bangla UI + Hijri date.
+
+### Push result (2026-12-13, later)
+- Repo created via browser: https://github.com/MDTowfiqul/our-cloud-storage (public).
+- Single snapshot push rejected: HTTP 413 request body too large (6.55 MB).
+  Split into 7 batches (~1.2 MB each); workflow file held for last batch so
+  Actions would not trigger on incomplete source.
+- Batches 1–6 pushed OK (1,264 of 1,265 files): commits 7f7926e, da96776,
+  adfcd01, d699616, 7ab6822, a02f2ee on main (plus provider Initial commit
+  866d341). Verified via connector: root tree complete.
+- Batch 7 (only `.github/workflows/build.yml`) FAILED:
+  `POST .../git/trees: 403 Resource not accessible by integration` —
+  the Muse GitHub App installation lacks the **Workflows** permission, so
+  it cannot create/update files under `.github/workflows/`.
+- Unblock options: (a) Towfiqul approves Workflows permission for the Muse
+  GitHub App (Settings → Applications → Muse → Configure → approve new
+  permissions), then re-push batch 7; or (b) add `.github/workflows/build.yml`
+  via the GitHub web UI while signed in as MDTowfiqul (content is the local
+  file of the same path), which triggers the build immediately.
+- Until then: no Actions run, no APK. Sync record written for the 1,264
+  confirmed paths.
+
+### First Actions build — SUCCESS (2026-12-14 00:03 Dhaka)
+- Workflow file added via browser (commit eb4fd98); run #1:
+  https://github.com/MDTowfiqul/our-cloud-storage/actions/runs/49143659124
+- Result: completed / success in ~6.5 min. All steps green: checkout,
+  JDK 21 setup, Gradle setup, Generate icons, Download Plus Jakarta Sans,
+  **Unit tests**, Assemble arm64 debug APK, Show APK info, upload-artifact.
+  No compile fixes were needed on the first run.
+- Artifact `OurCloudStorage-android-arm64` (id 16687889346, 45,348,650
+  bytes, expires 2027-03-13). API download requires auth (401); fetched via
+  nightly.link public proxy; zip sha256
+  a1ac682afcb7271c5d1e454bcaa2e6e38a9804d0d456bb812c17177d4ee2ebc6
+  matches the digest reported by the GitHub API exactly.
+- APK placed at
+  `~/workspace/your_files/our-cloud-storage/OurCloudStorage-v0.1.0.apk`
+  (inside zip: OurCloudStorage-0.1.0-arm64-v8a-debug.apk).
+  - Size: 60,241,505 bytes (57.5 MiB)
+  - md5: c7860fc74627392e0396edbb4916db84
+  - sha256: 9660f83511f1d1574664aba8f9cb3e8a00530369f9bed9c0b08dba56cba1e1db
+  - aapt2 badging: package com.our.cloudstorage, versionCode 1,
+    versionName 0.1.0, label "Our Cloud Storage", minSdk 26, targetSdk 37,
+    compileSdk 37, native-code arm64-v8a (libtdjni.so 21.7 MB present),
+    launcher alias LauncherIconClassic enabled (MAIN/LAUNCHER),
+    MainActivity exported with LEANBACK_LAUNCHER + SEND share intake.
+  - apksigner verify: Verifies, v2 scheme, 1 signer, Android Debug cert
+    SHA-256 bf773375a32ab26afa6e27d006d126d39fed90d664e8eb8979c3ef968ed25883.
+    WARNING: this debug key was generated on the CI runner; the next CI
+    build will have a different debug cert and will NOT install over this
+    one. Before v0.1.1, pin a stable signing keystore (repo secret +
+    workflow signing config — workflow edit needs browser route or
+    Workflows permission), or Towfiqul uninstalls/reinstalls each build
+    (losing local session/settings; Telegram-side files unaffected).
+- Test evidence: CI unit tests passed; APK signature + badging verified
+  locally. NOT proven: on-device launch (no emulator/KVM in VM), real
+  Telegram login/upload/download (needs Towfiqul's api_id/api_hash),
+  Telistore UI fidelity on a real screen, background backup behaviour.
+
+### v0.1.1 — About links + stable signing (2026-12-14)
+- Towfiqul installed v0.1.0 and asked (About screenshot): Telegram row →
+  https://t.me/Our_Family_bd/136 ("Our Family on Telegram"); Buy-me-a-coffee
+  → SupportKori https://www.supportkori.com/mdtowfiqul (all locales; summary
+  mentions bKash/Nagad); Source code → github.com/MDTowfiqul/our-cloud-storage
+  with engine credit "Built on Mahmud0808/TeleDrive (Apache-2.0)".
+- Removed old upstream links everywhere: AppLinks, issue templates,
+  .github/FUNDING.yml (now SupportKori custom), docs README donate buttons.
+  UpdateChecker still disabled honestly (no GitHub releases yet) but its URL
+  now points at MDTowfiqul/our-cloud-storage releases.
+- Version bumped: 0.1.1 / versionCode 2.
+- Stable signing: dedicated RSA-4096 keystore generated locally
+  (alias ourcloudstorage, valid to 2056, cert SHA-256
+  5D:4D:20:C7:F3:91:04:02:2B:D6:ED:82:02:89:C2:F9:50:11:89:3A:5A:C0:C1:9E:BA:77:7C:EF:63:9A:88:CF).
+  Keystore + credentials kept ONLY in ~/workspace/our-cloud-storage/signing/
+  (mode 700/600, gitignored, never committed). Towfiqul MUST back this folder
+  up somewhere safe — losing it means the app can never be updated in place.
+- Gradle signing config already reads KEYSTORE_FILE / KEYSTORE_PASSWORD /
+  KEY_ALIAS / KEY_PASSWORD env vars. Workflow updated locally to decode
+  KEYSTORE_BASE64 secret and fail loudly if missing (no ephemeral debug key).
+  Workflow file + repo secrets need the browser route (connector lacks
+  Workflows permission and cannot set secrets): secrets KEYSTORE_BASE64,
+  KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD from signing/credentials.json,
+  then replace .github/workflows/build.yml with the prepared content.
+- v0.1.1 will NOT install over v0.1.0 (different cert): one-time
+  uninstall/reinstall; Telegram-side files safe, local session/settings lost.
+  Future updates will install over cleanly.

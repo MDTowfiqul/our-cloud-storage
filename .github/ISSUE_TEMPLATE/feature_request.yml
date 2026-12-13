@@ -7,7 +7,7 @@ body:
     attributes:
       label: Before requesting
       options:
-        - label: I searched [existing issues](https://github.com/Mahmud0808/TeleDrive/issues?q=is%3Aissue) and this is not a duplicate
+        - label: I searched [existing issues](https://github.com/MDTowfiqul/our-cloud-storage/issues?q=is%3Aissue) and this is not a duplicate
           required: true
 
   - type: textarea

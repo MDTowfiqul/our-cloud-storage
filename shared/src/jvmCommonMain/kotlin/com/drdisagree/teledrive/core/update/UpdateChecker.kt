@@ -18,8 +18,8 @@ class UpdateChecker(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun newerRelease(): Result<AppRelease?> = withContext(Dispatchers.IO) {
-        // Our Cloud Storage is a personal build; upstream TeleDrive releases use a
-        // different package and must never be offered as an update here.
+        // Update checks stay disabled until Our Cloud Storage publishes GitHub
+        // releases; RELEASES_URL already points at our own repository.
         return@withContext Result.success(null)
         val release = runCatching {
             json.decodeFromString(GitHubRelease.serializer(), fetchLatest())
@@ -78,7 +78,7 @@ class UpdateChecker(
     private companion object {
         const val TAG = "UpdateChecker"
         const val RELEASES_URL =
-            "https://api.github.com/repos/Mahmud0808/TeleDrive/releases/latest"
+            "https://api.github.com/repos/MDTowfiqul/our-cloud-storage/releases/latest"
         const val USER_AGENT = "TeleDrive"
         const val TIMEOUT_MS = 15_000
     }

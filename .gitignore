@@ -17,3 +17,8 @@ local.properties
 .gradle-home/
 local.properties
 build*.log
+
+# Signing secrets — never commit
+signing/
+*.jks
+*.keystore
