@@ -7,6 +7,8 @@ import com.drdisagree.teledrive.presentation.files.FileClipboard
 import com.drdisagree.teledrive.presentation.files.FilesViewModel
 import com.drdisagree.teledrive.presentation.gallery.GalleryViewModel
 import com.drdisagree.teledrive.presentation.home.HomeViewModel
+import com.drdisagree.teledrive.presentation.migrate.MigrateViewModel
+import com.drdisagree.teledrive.presentation.migrate.MigrationStatusViewModel
 import com.drdisagree.teledrive.presentation.onboarding.OnboardingViewModel
 import com.drdisagree.teledrive.presentation.note.NoteEditorViewModel
 import com.drdisagree.teledrive.presentation.preview.PreviewContentResolver
@@ -41,4 +43,6 @@ val sharedUiModule = module {
     viewModelOf(::ExclusionsViewModel)
     viewModelOf(::TransfersViewModel)
     viewModelOf(::TrashViewModel)
+    viewModelOf(::MigrateViewModel)
+    viewModelOf(::MigrationStatusViewModel)
 }

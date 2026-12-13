@@ -82,7 +82,6 @@ class UnhideTest {
         publishScheduler = harness.scheduler,
         localCopyDeleter = unused(),
         telegramClient = harness.telegram,
-        manifestCodec = harness.codec,
         folderPathResolver = harness.folderPaths,
         activeChannel = harness.activeChannel,
         noteStore = harness.noteStore,
@@ -90,6 +89,7 @@ class UnhideTest {
         driveKeys = testDriveKeys(),
         settingsRepository = harness.settings,
         fileImporter = unused(),
-        mediaMetadataExtractor = unused()
+        mediaMetadataExtractor = unused(),
+        remoteFileCopier = unused()
     )
 }

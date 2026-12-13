@@ -7,6 +7,84 @@ import com.drdisagree.teledrive.core.files.MimeTypes
 import com.drdisagree.teledrive.data.local.NameSortKey
 import com.drdisagree.teledrive.domain.model.FileCategory
 
+/**
+ * Google Photos Takeout migration: import sessions, sources and items, plus the
+ * session link on transfers. Purely additive; existing rows are untouched.
+ */
+val MIGRATION_29_30 = object : Migration(29, 30) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `import_sessions` (`id` TEXT NOT NULL, " +
+                    "`kind` TEXT NOT NULL, `status` TEXT NOT NULL, `chatId` INTEGER, " +
+                    "`optionsJson` TEXT NOT NULL, `totalItems` INTEGER NOT NULL, " +
+                    "`totalBytes` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, `completedAt` INTEGER, " +
+                    "`dismissed` INTEGER NOT NULL, `lastError` TEXT, PRIMARY KEY(`id`))"
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_import_sessions_status` " +
+                    "ON `import_sessions` (`status`)"
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_import_sessions_createdAt` " +
+                    "ON `import_sessions` (`createdAt`)"
+        )
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `import_sources` (`id` TEXT NOT NULL, " +
+                    "`sessionId` TEXT NOT NULL, `reference` TEXT NOT NULL, " +
+                    "`displayName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, " +
+                    "`kind` TEXT NOT NULL, `grantPersisted` INTEGER NOT NULL, " +
+                    "`addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `import_sessions`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        connection.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                    "`index_import_sources_sessionId_reference` " +
+                    "ON `import_sources` (`sessionId`, `reference`)"
+        )
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `import_items` (`id` TEXT NOT NULL, " +
+                    "`sessionId` TEXT NOT NULL, `sourceId` TEXT NOT NULL, " +
+                    "`sourceKey` TEXT NOT NULL, `entryPath` TEXT NOT NULL, " +
+                    "`entryIndex` INTEGER NOT NULL, `fileName` TEXT NOT NULL, " +
+                    "`sizeBytes` INTEGER NOT NULL, `entryTimeMs` INTEGER, " +
+                    "`kind` TEXT NOT NULL, `albumName` TEXT, " +
+                    "`archived` INTEGER NOT NULL, `trashed` INTEGER NOT NULL, " +
+                    "`state` TEXT NOT NULL, `contentHash` TEXT, " +
+                    "`canonicalFileId` TEXT, `albumFileId` TEXT, `stagedPath` TEXT, " +
+                    "`sidecarTakenMs` INTEGER, `sidecarCreationMs` INTEGER, " +
+                    "`favorited` INTEGER NOT NULL, `description` TEXT, " +
+                    "`geoLatitude` REAL, `geoLongitude` REAL, `geoAltitude` REAL, " +
+                    "`peopleJson` TEXT, `warning` TEXT, `error` TEXT, " +
+                    "`attempts` INTEGER NOT NULL, " +
+                    "`metadataTruncated` INTEGER NOT NULL, " +
+                    "`revivedFromTrash` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`), " +
+                    "FOREIGN KEY(`sessionId`) REFERENCES `import_sessions`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        connection.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_import_items_sessionId_sourceKey` " +
+                    "ON `import_items` (`sessionId`, `sourceKey`)"
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_import_items_sessionId_state` " +
+                    "ON `import_items` (`sessionId`, `state`)"
+        )
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_import_items_contentHash` " +
+                    "ON `import_items` (`contentHash`)"
+        )
+        connection.execSQL("ALTER TABLE `transfers` ADD COLUMN `importSessionId` TEXT")
+        connection.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_transfers_importSessionId` " +
+                    "ON `transfers` (`importSessionId`)"
+        )
+    }
+}
+
 val MIGRATION_28_29 = object : Migration(28, 29) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL(

@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.drdisagree.teledrive.core.telegram.CodeDeliveryChannel
 import com.drdisagree.teledrive.presentation.common.UiText
@@ -49,6 +51,9 @@ internal fun CodeStep(
             },
             label = stringResource(Res.string.onboarding_code),
             keyboardType = KeyboardType.NumberPassword,
+            imeAction = ImeAction.Done,
+            onImeAction = { if (!working && code.isNotBlank()) onSubmit(code) },
+            autofillContentType = ContentType.SmsOtpCode,
             enabled = !working
         )
         ErrorAndAction(

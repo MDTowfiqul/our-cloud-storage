@@ -39,6 +39,7 @@ import com.drdisagree.teledrive.presentation.components.LocalFolderItem
 import com.drdisagree.teledrive.presentation.components.glass.GlassBackdrop
 import com.drdisagree.teledrive.presentation.components.glass.LocalGlassDialogBackdrop
 import com.drdisagree.teledrive.presentation.components.glass.LocalGlassDialogBackdropSlot
+import com.drdisagree.teledrive.presentation.migrate.ProvideTakeoutPicker
 import com.drdisagree.teledrive.presentation.theme.TeleDriveTheme
 import java.io.File
 import kotlin.concurrent.thread
@@ -239,7 +240,9 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
         LocalLauncherIconOptions provides AndroidLauncherIconOptions.takeUnless { capabilities.usesRemoteControl },
         LocalGlassDialogBackdropSlot provides dialogBackdrop
     ) {
-        content()
+        ProvideTakeoutPicker {
+            content()
+        }
 
         activeFolderPickerCallback?.let { callback ->
             TeleDriveTheme(

@@ -15,6 +15,7 @@ import com.drdisagree.teledrive.data.local.entity.GalleryDayRow
 import com.drdisagree.teledrive.data.local.entity.GalleryRowEntity
 import com.drdisagree.teledrive.data.local.entity.HomeAggregates
 import com.drdisagree.teledrive.data.local.entity.LocalCopyRef
+import com.drdisagree.teledrive.data.local.entity.NameSize
 import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.FileCategory
 import kotlinx.coroutines.flow.Flow
@@ -48,6 +49,43 @@ interface FileDao {
             ORDER BY totalBytes DESC"""
     )
     fun observeUsageByCategory(chatId: Long?): Flow<List<CategoryUsage>>
+
+    /**
+     * Hash lookup including queued and uploading rows, so bytes already on their way
+     * to the drive are not uploaded twice. Failed or never-queued local rows do not
+     * count: re-importing must be able to retry those.
+     */
+    @Query(
+        """SELECT * FROM files
+            WHERE contentHash = :contentHash AND chatId IS :chatId AND trashedAt IS NULL
+              AND (messageId IS NOT NULL OR backupState IN ('QUEUED', 'UPLOADING'))
+            ORDER BY messageId IS NULL ASC, addedAt ASC"""
+    )
+    suspend fun byContentHash(contentHash: String, chatId: Long?): List<FileEntity>
+
+    @Query(
+        """SELECT * FROM files
+            WHERE contentHash = :contentHash AND chatId IS :chatId
+              AND trashedAt IS NOT NULL
+            ORDER BY addedAt ASC"""
+    )
+    suspend fun trashedByContentHash(contentHash: String, chatId: Long?): List<FileEntity>
+
+    /** Album presence check: these bytes already sitting in that folder. */
+    @Query(
+        """SELECT * FROM files
+            WHERE contentHash = :contentHash AND folderId IS :folderId
+              AND trashedAt IS NULL AND messageId IS NOT NULL
+            LIMIT 1"""
+    )
+    suspend fun byHashInFolder(contentHash: String, folderId: String?): FileEntity?
+
+    /** Name and size of everything already in the drive, for scan estimates. */
+    @Query(
+        """SELECT name, sizeBytes FROM files
+            WHERE chatId IS :chatId AND trashedAt IS NULL AND messageId IS NOT NULL"""
+    )
+    suspend fun liveNameSizes(chatId: Long?): List<NameSize>
 
     @Query("UPDATE files SET pendingPublish = 1 WHERE id IN (:ids)")
     suspend fun markPendingPublish(ids: List<String>)

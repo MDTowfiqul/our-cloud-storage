@@ -9,6 +9,7 @@ import androidx.paging.cachedIn
 import androidx.paging.map
 import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.core.files.FileImporter
 import com.drdisagree.teledrive.domain.model.DriveFile
 import com.drdisagree.teledrive.domain.model.DriveFolder
 import com.drdisagree.teledrive.domain.model.FileCategory
@@ -31,6 +32,7 @@ import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.presentation.common.folderPathOf
 import com.drdisagree.teledrive.presentation.common.toUiText
 import com.drdisagree.teledrive.presentation.components.GridZoomLevel
+import com.drdisagree.teledrive.presentation.components.importAndUploadToDrive
 import com.drdisagree.teledrive.presentation.components.MAX_GRID_COLUMNS
 import com.drdisagree.teledrive.presentation.components.MIN_GRID_COLUMNS
 import com.drdisagree.teledrive.presentation.components.ALBUM_SORT_FIELDS
@@ -65,6 +67,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,7 +81,8 @@ class GalleryViewModel(
     private val settingsRepository: SettingsRepository,
     private val syncRepository: SyncRepository,
     private val makeAvailableOffline: MakeAvailableOfflineUseCase,
-    private val clipboard: FileClipboard
+    private val clipboard: FileClipboard,
+    private val fileImporter: FileImporter
 ) : ViewModel() {
 
     private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 8)
@@ -572,6 +578,24 @@ class GalleryViewModel(
         val ids = selection.value.toList()
         clearSelection()
         viewModelScope.launch { fileRepository.setFilesArchived(ids, archived) }
+    }
+
+    // Imports run outside viewModelScope, as in Files: preparing a large pick
+    // can take minutes, and leaving Gallery must not silently cancel it.
+    private val importScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Uploads into the open album's folder, or the drive root from the main gallery. */
+    fun importAndUpload(uris: List<String>) {
+        importScope.launch {
+            importAndUploadToDrive(
+                uris = uris,
+                targetFolderId = albumFolderId,
+                fileImporter = fileImporter,
+                fileRepository = fileRepository,
+                transferRepository = transferRepository,
+                report = { _messages.tryEmit(it) }
+            )
+        }
     }
 
     companion object {

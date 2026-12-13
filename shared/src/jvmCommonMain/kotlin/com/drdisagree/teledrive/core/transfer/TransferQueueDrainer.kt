@@ -1,6 +1,7 @@
 package com.drdisagree.teledrive.core.transfer
 
 import com.drdisagree.teledrive.core.common.SafeLog
+import com.drdisagree.teledrive.core.migrate.MigrationGateProvider
 import com.drdisagree.teledrive.core.network.NetworkMonitor
 import com.drdisagree.teledrive.core.network.NetworkStatus
 import com.drdisagree.teledrive.core.power.PowerMonitor
@@ -35,7 +36,8 @@ class TransferQueueDrainer(
     private val networkMonitor: NetworkMonitor,
     private val powerMonitor: PowerMonitor,
     private val backupResumeScheduler: BackupResumeScheduler,
-    private val damagedUploadNotifier: DamagedUploadNotifier
+    private val damagedUploadNotifier: DamagedUploadNotifier,
+    private val migrationGate: MigrationGateProvider = MigrationGateProvider { true }
 ) {
 
     private val claimLock = Mutex()
@@ -71,7 +73,10 @@ class TransferQueueDrainer(
                                 return@launch
                             }
                             val hold = BackupGate.hold(prefs, status, powerMonitor.isCharging())
-                            val next = claimNextQueued(includeBackups = hold == null)
+                            val next = claimNextQueued(
+                                includeBackups = hold == null,
+                                includeMigration = migrationGate.migrationAllowed()
+                            )
                             if (next == null) {
                                 if (hold != null && transferDao.hasQueued(TransferType.BACKUP)) {
                                     backupsHeld = true
@@ -113,7 +118,13 @@ class TransferQueueDrainer(
     suspend fun hasRunnableWork(): Boolean {
         val prefs = settingsRepository.preferences.first()
         val hold = currentHold(prefs)
-        if (nextClaimable(includeBackups = hold == null) != null) return true
+        if (nextClaimable(
+                includeBackups = hold == null,
+                includeMigration = migrationGate.migrationAllowed()
+            ) != null
+        ) {
+            return true
+        }
         if (hold != null && transferDao.hasQueued(TransferType.BACKUP)) scheduleResume()
         return false
     }
@@ -139,27 +150,40 @@ class TransferQueueDrainer(
         }
         if (widened != null) return true
         val hold = currentHold(settingsRepository.preferences.first())
-        return nextClaimable(includeBackups = hold == null) != null
+        return nextClaimable(
+            includeBackups = hold == null,
+            includeMigration = migrationGate.migrationAllowed()
+        ) != null
     }
 
     private suspend fun nextClaimable(
         includeBackups: Boolean,
         skip: Set<String> = emptySet(),
-        includeUploads: Boolean = true
+        includeUploads: Boolean = true,
+        includeMigration: Boolean = true
     ): TransferEntity? {
         val types = TransferType.entries.filter { type ->
             (includeBackups || type != TransferType.BACKUP) &&
+                    (includeMigration || type != TransferType.MIGRATION) &&
                     (includeUploads || type.isIncoming)
         }
         if (types.isEmpty()) return null
         return transferDao.nextQueuedOf(types, skip.size + 1).firstOrNull { it.id !in skip }
     }
 
-    private suspend fun claimNextQueued(includeBackups: Boolean): String? = claimLock.withLock {
+    private suspend fun claimNextQueued(
+        includeBackups: Boolean,
+        includeMigration: Boolean
+    ): String? = claimLock.withLock {
         val uploading = executing.values.any { !it.isIncoming }
         var next: TransferEntity
         do {
-            next = nextClaimable(includeBackups, executing.keys, includeUploads = !uploading)
+            next = nextClaimable(
+                includeBackups,
+                executing.keys,
+                includeUploads = !uploading,
+                includeMigration = includeMigration
+            )
                 ?: return@withLock null
         } while (transferDao.claimQueued(next.id, System.currentTimeMillis()) == 0)
         executing[next.id] = next.type

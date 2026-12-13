@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.presentation.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.core.files.FileImporter
 import com.drdisagree.teledrive.core.network.NetworkMonitor
 import com.drdisagree.teledrive.core.network.NetworkStatus
 import com.drdisagree.teledrive.core.permissions.PermissionChecker
@@ -27,6 +28,7 @@ import com.drdisagree.teledrive.domain.repository.SyncRepository
 import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
 import com.drdisagree.teledrive.domain.repository.TransferRepository
 import com.drdisagree.teledrive.presentation.common.UiText
+import com.drdisagree.teledrive.presentation.components.importAndUploadToDrive
 import com.drdisagree.teledrive.presentation.common.toUiText
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.home_backing_up_new_files
@@ -52,6 +54,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -70,7 +75,8 @@ class HomeViewModel(
     private val channelRepository: ChannelRepository,
     private val powerMonitor: PowerMonitor,
     private val folderDao: FolderDao,
-    private val publishScheduler: PublishScheduler
+    private val publishScheduler: PublishScheduler,
+    private val fileImporter: FileImporter
 ) : ViewModel() {
 
     private val missingPermissions = MutableStateFlow(permissionChecker.missingCritical())
@@ -299,6 +305,23 @@ class HomeViewModel(
 
     fun cancelBackup(sessionId: String) {
         viewModelScope.launch { backupRepository.cancelBackup(sessionId) }
+    }
+
+    // Imports run outside viewModelScope, as in Files: preparing a large pick
+    // can take minutes, and leaving Home must not silently cancel it.
+    private val importScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    fun importAndUpload(uris: List<String>) {
+        importScope.launch {
+            importAndUploadToDrive(
+                uris = uris,
+                targetFolderId = null,
+                fileImporter = fileImporter,
+                fileRepository = fileRepository,
+                transferRepository = transferRepository,
+                report = { _messages.tryEmit(it) }
+            )
+        }
     }
 
     fun lockNow() = appLockManager.lockNow()

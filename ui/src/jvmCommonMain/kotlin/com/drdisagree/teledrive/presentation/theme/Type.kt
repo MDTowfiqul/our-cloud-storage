@@ -23,7 +23,10 @@ private fun TextUnit.scaled(): TextUnit = if (isSpecified) this * SCALE else thi
 private fun TextStyle.scaled(family: FontFamily): TextStyle = copy(
     fontFamily = family,
     fontSize = fontSize.scaled(),
-    lineHeight = lineHeight.scaled()
+    lineHeight = lineHeight.scaled(),
+    // Tabular figures everywhere: storage and transfer numbers update in
+    // place instead of jittering as digit widths change.
+    fontFeatureSettings = "tnum"
 )
 
 /** Plus Jakarta Sans (SIL OFL 1.1, tokotype/PlusJakartaSans) — Telistore-style type. */

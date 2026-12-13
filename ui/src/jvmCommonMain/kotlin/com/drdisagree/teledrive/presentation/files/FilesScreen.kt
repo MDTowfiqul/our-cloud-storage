@@ -66,7 +66,6 @@ import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,9 +75,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -103,6 +99,7 @@ import com.drdisagree.teledrive.presentation.components.BlockingProgressDialog
 import com.drdisagree.teledrive.presentation.components.BottomBarSnackbarHost
 import com.drdisagree.teledrive.presentation.components.ConfirmDialog
 import com.drdisagree.teledrive.presentation.components.EmptyState
+import com.drdisagree.teledrive.presentation.components.ErrorState
 import com.drdisagree.teledrive.presentation.components.FileInfoSheet
 import com.drdisagree.teledrive.presentation.components.FocusRingHost
 import com.drdisagree.teledrive.presentation.components.FolderIconDialog
@@ -160,6 +157,7 @@ import com.drdisagree.teledrive.resources.common_storage_actions
 import com.drdisagree.teledrive.resources.common_upload
 import com.drdisagree.teledrive.resources.files
 import com.drdisagree.teledrive.resources.files_add_files
+import com.drdisagree.teledrive.resources.files_load_failed
 import com.drdisagree.teledrive.resources.files_add_folder
 import com.drdisagree.teledrive.resources.files_archive
 import com.drdisagree.teledrive.resources.files_back_import_appear
@@ -485,24 +483,7 @@ fun FilesScreen(
 
     val gridState = rememberLazyGridState()
     gridState.rememberPosition(viewModel.listPosition, state.folders.size + files.itemCount)
-    var fabVisible by remember { mutableStateOf(true) }
-    val listScrolls by remember {
-        derivedStateOf { gridState.canScrollForward || gridState.canScrollBackward }
-    }
-    LaunchedEffect(listScrolls) { if (!listScrolls) fabVisible = true }
-    val fabScrollConnection = remember {
-        object : NestedScrollConnection {
-            @Suppress("SameReturnValue")
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!listScrolls) return Offset.Zero
-                when {
-                    available.y < -FAB_SCROLL_THRESHOLD -> fabVisible = false
-                    available.y > FAB_SCROLL_THRESHOLD -> fabVisible = true
-                }
-                return Offset.Zero
-            }
-        }
-    }
+    // The add button stays put: a primary action that hides on scroll has to be hunted for.
     val lifted by rememberToolbarLift(gridState)
 
     var highlightedFileId by remember(focusFileId) { mutableStateOf<String?>(null) }
@@ -721,7 +702,7 @@ fun FilesScreen(
                 },
                 floatingActionButton = {
                     AnimatedVisibility(
-                        visible = fabVisible && (!state.selectionMode || plainClick),
+                        visible = !state.selectionMode || plainClick,
                         enter = scaleIn() + fadeIn(),
                         exit = scaleOut() + fadeOut()
                     ) {
@@ -796,13 +777,12 @@ fun FilesScreen(
                     if (!loadingNow) everLoaded = true
                 }
                 val isLoading = loadingNow && !everLoaded
-                val isEmpty = files.itemCount == 0 && state.folders.isEmpty() && !loadingNow
+                val loadFailed = files.loadState.refresh is LoadState.Error &&
+                        files.itemCount == 0 && state.folders.isEmpty() && !loadingNow
+                val isEmpty = files.itemCount == 0 && state.folders.isEmpty() && !loadingNow &&
+                        !loadFailed
                 val contentTop = padding.calculateTopPadding()
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(fabScrollConnection)
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     RefreshableContent(
                         isRefreshing = refreshing,
                         onRefresh = viewModel::refresh,
@@ -845,6 +825,14 @@ fun FilesScreen(
                                     onBack = onBack,
                                     viewModel = viewModel
                                 )
+                                if (loadFailed) {
+                                    // A failed load is not an empty drive; say so and offer retry.
+                                    ErrorState(
+                                        message = stringResource(Res.string.files_load_failed),
+                                        modifier = Modifier.padding(top = contentTop),
+                                        onRetry = { files.retry() }
+                                    )
+                                }
                                 if (isEmpty) {
                                     EmptyState(
                                         icon = Icons.Outlined.FolderOff,
@@ -1139,8 +1127,6 @@ fun FilesScreen(
         )
     }
 }
-
-private const val FAB_SCROLL_THRESHOLD = 6f
 
 private const val FOCUS_PAGE_LIMIT = 15
 private const val FOCUS_WINDOW = 60

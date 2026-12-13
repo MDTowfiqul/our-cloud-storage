@@ -296,7 +296,8 @@ fun TransfersScreen(
 @Composable
 private fun failedSectionTitle(failed: List<TransferTask>): String {
     val uploads = failed.count {
-        it.type == TransferType.UPLOAD || it.type == TransferType.BACKUP
+        it.type == TransferType.UPLOAD || it.type == TransferType.BACKUP ||
+                it.type == TransferType.MIGRATION
     }
     return when {
         failed.isEmpty() -> stringResource(Res.string.transfers_failed)

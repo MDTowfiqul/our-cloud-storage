@@ -1,8 +1,6 @@
 package com.drdisagree.teledrive.presentation.home.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,30 +25,26 @@ import androidx.compose.ui.unit.dp
 internal fun CollectionRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    // Only when it adds a fact (bytes on device, active transfers); a subtitle
+    // that repeats the title is left off entirely.
+    subtitle: String? = null,
     onClick: () -> Unit
 ) {
-    val tint = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(ICON_TILE)
-                .background(tint.copy(alpha = TILE_ALPHA), MaterialTheme.shapes.medium),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(ICON_SIZE)
-            )
-        }
+        // Plain icon in text colour, no tinted tile: the rows are navigation,
+        // not a grid of app icons.
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(ICON_SIZE)
+        )
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -59,13 +53,15 @@ internal fun CollectionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            subtitle?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Icon(
@@ -76,7 +72,4 @@ internal fun CollectionRow(
     }
 }
 
-private val ICON_TILE = 40.dp
-private val ICON_SIZE = 22.dp
-
-private const val TILE_ALPHA = 0.16f
+private val ICON_SIZE = 24.dp

@@ -30,7 +30,6 @@ import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.about_auto_check
 import com.drdisagree.teledrive.resources.about_auto_check_summary
 import com.drdisagree.teledrive.resources.about_check_updates
-import com.drdisagree.teledrive.resources.about_check_updates_summary
 import com.drdisagree.teledrive.resources.about_checking
 import com.drdisagree.teledrive.resources.about_donate
 import com.drdisagree.teledrive.resources.about_donate_summary
@@ -78,7 +77,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
         Text(
             text = stringResource(Res.string.about_version, LocalAppVersion.current),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = stringResource(Res.string.about_tagline),
@@ -101,7 +100,8 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                     )
 
                     UpdateState.Checking -> stringResource(Res.string.about_checking)
-                    UpdateState.Idle -> stringResource(Res.string.about_check_updates_summary)
+                    // Idle gets no subtitle: it only repeated the title.
+                    UpdateState.Idle -> null
                 },
                 onClick = { if (!checking) viewModel.checkForUpdates() },
                 trailing = if (checking) {
@@ -129,6 +129,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                 title = stringResource(Res.string.about_source_code),
                 icon = Icons.Filled.Code,
                 subtitle = stringResource(Res.string.about_source_code_summary),
+                external = true,
                 onClick = { urlOpener.open(AppLinks.REPOSITORY) }
             )
         }
@@ -137,6 +138,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                 title = stringResource(Res.string.about_telegram),
                 icon = Icons.AutoMirrored.Filled.Send,
                 subtitle = stringResource(Res.string.about_telegram_summary),
+                external = true,
                 onClick = { urlOpener.open(AppLinks.TELEGRAM) }
             )
         }
@@ -145,6 +147,7 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
                 title = stringResource(Res.string.about_donate),
                 icon = Icons.Filled.Coffee,
                 subtitle = stringResource(Res.string.about_donate_summary),
+                external = true,
                 onClick = { urlOpener.open(AppLinks.DONATE) }
             )
         }

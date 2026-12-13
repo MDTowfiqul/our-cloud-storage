@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +30,9 @@ fun SettingsClickRow(
     titleColor: Color? = null,
     trailing: (@Composable () -> Unit)? = null,
     icon: ImageVector? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    // Rows that leave the app say so, instead of looking like in-app rows.
+    external: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -53,9 +59,21 @@ fun SettingsClickRow(
                 )
             }
         }
-        trailing?.let {
-            Spacer(Modifier.width(16.dp))
-            it()
+        when {
+            trailing != null -> {
+                Spacer(Modifier.width(16.dp))
+                trailing()
+            }
+
+            external -> {
+                Spacer(Modifier.width(16.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }

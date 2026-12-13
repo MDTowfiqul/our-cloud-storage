@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,7 +87,9 @@ import com.drdisagree.teledrive.presentation.home.components.CollectionLinks
 import com.drdisagree.teledrive.presentation.home.components.PendingSyncCard
 import com.drdisagree.teledrive.presentation.home.components.SectionHeader
 import com.drdisagree.teledrive.presentation.home.components.StorageCard
+import com.drdisagree.teledrive.presentation.migrate.MigrationHomeCard
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
+import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
 import com.drdisagree.teledrive.presentation.platform.LocalPermissionRequester
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.teledrive.presentation.preview.PreviewSequence
@@ -94,6 +98,7 @@ import com.drdisagree.teledrive.resources.app_name
 import com.drdisagree.teledrive.resources.files_add_files
 import com.drdisagree.teledrive.resources.files_back_import_appear
 import com.drdisagree.teledrive.resources.files_nothing_here_yet
+import com.drdisagree.teledrive.resources.files_search
 import com.drdisagree.teledrive.resources.home_cancel_backup_action
 import com.drdisagree.teledrive.resources.home_cancel_backup_title
 import com.drdisagree.teledrive.resources.home_lock_app
@@ -119,6 +124,8 @@ fun HomeScreen(
     onOpenCategory: (FileCategory) -> Unit,
     onOpenBackupSettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenMigration: (String?) -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -177,6 +184,13 @@ fun HomeScreen(
     )
     CollectSnackbarMessages(viewModel.messages, snackbarHostState)
 
+    val uploadPicker = LocalMultiFilePicker.current
+    val onPickUploads = {
+        uploadPicker.pick { references ->
+            if (references.isNotEmpty()) viewModel.importAndUpload(references)
+        }
+    }
+
     GlassScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { BottomBarSnackbarHost(snackbarHostState) },
@@ -201,6 +215,26 @@ fun HomeScreen(
                     lastConnectionStatus = status ?: lastConnectionStatus
                 },
                 actions = {
+                    GlassToolbarItem {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconTooltip(label = stringResource(Res.string.files_search)) {
+                                IconButton(onClick = onOpenSearch) {
+                                    Icon(
+                                        Icons.Filled.Search,
+                                        contentDescription = stringResource(Res.string.files_search)
+                                    )
+                                }
+                            }
+                            IconTooltip(label = stringResource(Res.string.files_add_files)) {
+                                IconButton(onClick = onPickUploads) {
+                                    Icon(
+                                        Icons.Filled.Upload,
+                                        contentDescription = stringResource(Res.string.files_add_files)
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (state.appLockEnabled) {
                         GlassToolbarItem {
                             IconTooltip(label = stringResource(Res.string.home_lock_app)) {
@@ -427,10 +461,16 @@ fun HomeScreen(
                                 title = stringResource(Res.string.files_nothing_here_yet),
                                 description = stringResource(Res.string.files_back_import_appear),
                                 actionLabel = stringResource(Res.string.files_add_files),
-                                onAction = onOpenAllFiles
+                                onAction = onPickUploads
                             )
                         }
                     }
+                }
+                item(key = "migration") {
+                    MigrationHomeCard(
+                        onOpen = onOpenMigration,
+                        modifier = Modifier.animateItem().padding(horizontal = 16.dp)
+                    )
                 }
                 item(key = "collections") {
                     Column(Modifier.animateItem()) {

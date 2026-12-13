@@ -5,7 +5,6 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Brightness6
-import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
@@ -63,11 +62,7 @@ import com.drdisagree.teledrive.resources.settings_link_previews_subtitle
 import com.drdisagree.teledrive.resources.settings_liquid_glass
 import com.drdisagree.teledrive.resources.settings_liquid_glass_battery_saver
 import com.drdisagree.teledrive.resources.settings_liquid_glass_battery_saver_summary
-import com.drdisagree.teledrive.resources.settings_liquid_glass_summary
-import com.drdisagree.teledrive.resources.settings_pure_black
-import com.drdisagree.teledrive.resources.settings_pure_black_summary
 import com.drdisagree.teledrive.resources.settings_recent_files
-import com.drdisagree.teledrive.resources.settings_recent_files_subtitle
 import com.drdisagree.teledrive.resources.settings_shows_archived_collection_home
 import com.drdisagree.teledrive.resources.settings_shows_hidden_collection_home
 import com.drdisagree.teledrive.resources.settings_theme
@@ -170,21 +165,13 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMo
                 onClick = { showThemeDialog = true }
             )
         }
-        add {
-            SettingsSwitchRow(
-                icon = Icons.Filled.Contrast,
-                title = stringResource(Res.string.settings_pure_black),
-                subtitle = stringResource(Res.string.settings_pure_black_summary),
-                checked = prefs.pureBlack,
-                enabled = prefs.theme != AppTheme.LIGHT,
-                onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
-            )
-        }
+        // No "Pure black" toggle: the fixed monochrome scheme's dark
+        // background already is pure black, so the switch could never do
+        // anything. The stored preference is left untouched.
         add(visible = liquidGlassSupported) {
             SettingsSwitchRow(
                 icon = Icons.Filled.BlurOn,
                 title = stringResource(Res.string.settings_liquid_glass),
-                subtitle = stringResource(Res.string.settings_liquid_glass_summary),
                 checked = prefs.liquidGlass,
                 onChange = { value -> viewModel.update { it.copy(liquidGlass = value) } }
             )
@@ -275,7 +262,6 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMo
             SettingsSwitchRow(
                 icon = Icons.Filled.History,
                 title = stringResource(Res.string.settings_recent_files),
-                subtitle = stringResource(Res.string.settings_recent_files_subtitle),
                 checked = prefs.showRecentFiles,
                 onChange = { value -> viewModel.update { it.copy(showRecentFiles = value) } }
             )

@@ -12,9 +12,7 @@ import com.drdisagree.teledrive.presentation.components.GroupedList
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.collection_offline_on_device
 import com.drdisagree.teledrive.resources.home_active_transfers
-import com.drdisagree.teledrive.resources.home_deleted_files_kept_removal
 import com.drdisagree.teledrive.resources.home_transfer_history
-import com.drdisagree.teledrive.resources.home_transfer_history_subtitle
 import com.drdisagree.teledrive.resources.trash
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -40,15 +38,20 @@ internal fun CollectionLinks(
                 CollectionRow(
                     icon = collection.icon,
                     title = stringResource(collection.titleRes),
-                    subtitle = if (
-                        collection == CollectionType.AVAILABLE_OFFLINE && offlineBytes > 0
-                    ) {
-                        stringResource(
-                            Res.string.collection_offline_on_device,
-                            Formatters.bytes(offlineBytes)
-                        )
-                    } else {
-                        stringResource(collection.subtitleRes)
+                    subtitle = when {
+                        collection == CollectionType.AVAILABLE_OFFLINE && offlineBytes > 0 ->
+                            stringResource(
+                                Res.string.collection_offline_on_device,
+                                Formatters.bytes(offlineBytes)
+                            )
+                        // Archived/Hidden subtitles state where the files are;
+                        // Favorites ("Files you starred") and empty Offline only
+                        // repeat their titles, so they get none.
+                        collection == CollectionType.ARCHIVED ||
+                            collection == CollectionType.HIDDEN ->
+                            stringResource(collection.subtitleRes)
+
+                        else -> null
                     },
                     onClick = { onOpenCollection(collection) }
                 )
@@ -65,7 +68,7 @@ internal fun CollectionLinks(
                         activeTransferCount
                     )
                 } else {
-                    stringResource(Res.string.home_transfer_history_subtitle)
+                    null
                 },
                 onClick = onOpenTransfers
             )
@@ -74,7 +77,6 @@ internal fun CollectionLinks(
             CollectionRow(
                 icon = Icons.Filled.Delete,
                 title = stringResource(Res.string.trash),
-                subtitle = stringResource(Res.string.home_deleted_files_kept_removal),
                 onClick = onOpenTrash
             )
         }

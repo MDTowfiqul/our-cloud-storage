@@ -12,16 +12,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,8 +38,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.drdisagree.teledrive.presentation.common.AppBackHandler
 import com.drdisagree.teledrive.presentation.components.VerticalScrollbar
 import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.common_back
 import com.drdisagree.teledrive.resources.onboarding_step
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -64,6 +72,11 @@ fun OnboardingScreen(
         return
     }
 
+    // Back steps to the previous onboarding screen instead of leaving the app
+    // mid-sign-in; on Welcome (and after sign-in) it keeps its system meaning.
+    val canGoBack = viewModel.canGoBack()
+    AppBackHandler(enabled = canGoBack) { viewModel.goBack() }
+
     Scaffold { padding ->
         Column(
             modifier = Modifier
@@ -72,10 +85,25 @@ fun OnboardingScreen(
                 .imePadding()
         ) {
             Spacer(Modifier.height(20.dp))
-            StepHeader(
-                step = state.step,
-                modifier = Modifier.padding(horizontal = PAGE_PADDING)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PAGE_PADDING),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Fixed slot so the header does not jump when Back appears.
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (canGoBack) {
+                        IconButton(onClick = viewModel::goBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.common_back)
+                            )
+                        }
+                    }
+                }
+                StepHeader(step = state.step, modifier = Modifier.weight(1f))
+            }
             BoxWithConstraints(modifier = Modifier.weight(1f)) {
                 val availableHeight = maxHeight
                 Box {

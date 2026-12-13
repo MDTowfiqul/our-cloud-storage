@@ -204,4 +204,38 @@ interface TransferDao {
 
     @Query("SELECT * FROM transfers WHERE backupSessionId = :sessionId")
     suspend fun bySession(sessionId: String): List<TransferEntity>
+
+    @Query("SELECT * FROM transfers WHERE importSessionId = :sessionId")
+    suspend fun byImportSession(sessionId: String): List<TransferEntity>
+
+    @Query(
+        """SELECT * FROM transfers WHERE importSessionId = :sessionId
+           AND state IN ('QUEUED', 'RUNNING', 'PAUSED')"""
+    )
+    suspend fun unfinishedByImportSession(sessionId: String): List<TransferEntity>
+
+    @Query(
+        """UPDATE transfers SET state = 'PAUSED', updatedAt = :now
+           WHERE importSessionId = :sessionId AND state IN ('QUEUED', 'RUNNING')"""
+    )
+    suspend fun pauseImportSession(sessionId: String, now: Long): Int
+
+    @Query(
+        """UPDATE transfers SET state = 'QUEUED', updatedAt = :now
+           WHERE importSessionId = :sessionId AND state = 'PAUSED'"""
+    )
+    suspend fun resumeImportSession(sessionId: String, now: Long): Int
+
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM transfers WHERE type = 'MIGRATION'
+           AND state = 'RUNNING')"""
+    )
+    suspend fun hasRunningMigration(): Boolean
+
+    /** Measured speed of the running migration transfer, for an honest ETA. */
+    @Query(
+        """SELECT COALESCE(MAX(speedBytesPerSecond), 0) FROM transfers
+           WHERE importSessionId = :sessionId AND state = 'RUNNING'"""
+    )
+    fun observeImportSpeed(sessionId: String): Flow<Long>
 }

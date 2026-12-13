@@ -8,6 +8,7 @@ import com.drdisagree.teledrive.data.local.dao.CacheDao
 import com.drdisagree.teledrive.data.local.dao.ExclusionDao
 import com.drdisagree.teledrive.data.local.dao.FileDao
 import com.drdisagree.teledrive.data.local.dao.FilePartDao
+import com.drdisagree.teledrive.data.local.dao.ImportDao
 import com.drdisagree.teledrive.data.local.dao.ProxyDao
 import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.local.dao.FolderTombstoneDao
@@ -22,6 +23,9 @@ import com.drdisagree.teledrive.data.local.entity.CacheEntryEntity
 import com.drdisagree.teledrive.data.local.entity.ExclusionEntity
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.local.entity.FilePartEntity
+import com.drdisagree.teledrive.data.local.entity.ImportItemEntity
+import com.drdisagree.teledrive.data.local.entity.ImportSessionEntity
+import com.drdisagree.teledrive.data.local.entity.ImportSourceEntity
 import com.drdisagree.teledrive.data.local.entity.ProxyEntity
 import com.drdisagree.teledrive.data.local.entity.FolderEntity
 import com.drdisagree.teledrive.data.local.entity.FolderTombstoneEntity
@@ -46,9 +50,12 @@ import com.drdisagree.teledrive.data.local.entity.TransferEntity
         FilePartEntity::class,
         ProxyEntity::class,
         FolderTombstoneEntity::class,
-        PlaybackPositionEntity::class
+        PlaybackPositionEntity::class,
+        ImportSessionEntity::class,
+        ImportSourceEntity::class,
+        ImportItemEntity::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = true
 )
 @ConstructedBy(TeleDriveDatabaseConstructor::class)
@@ -66,6 +73,7 @@ abstract class TeleDriveDatabase : RoomDatabase() {
     abstract fun proxyDao(): ProxyDao
     abstract fun folderTombstoneDao(): FolderTombstoneDao
     abstract fun playbackPositionDao(): PlaybackPositionDao
+    abstract fun importDao(): ImportDao
 
     companion object {
         const val NAME = "teledrive.db"

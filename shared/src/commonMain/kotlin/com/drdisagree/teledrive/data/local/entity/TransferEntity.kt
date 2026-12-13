@@ -9,7 +9,7 @@ import com.drdisagree.teledrive.domain.model.TransferType
 
 @Entity(
     tableName = "transfers",
-    indices = [Index("state"), Index("fileId"), Index("createdAt")]
+    indices = [Index("state"), Index("fileId"), Index("createdAt"), Index("importSessionId")]
 )
 data class TransferEntity(
     @PrimaryKey val id: String,
@@ -27,6 +27,7 @@ data class TransferEntity(
     val priority: Int = 0,
     val errorMessage: String? = null,
     val backupSessionId: String? = null,
+    val importSessionId: String? = null,
     val speedBytesPerSecond: Long = 0,
     val stage: TransferStage? = null,
     val createdAt: Long,

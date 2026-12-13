@@ -110,7 +110,7 @@ class TransferRepositoryImpl(
             }
         }
         return AppResult.Success(
-            enqueueBatch(pending + requeue, TransferType.UPLOAD, sessionId = null)
+            enqueueBatch(pending + requeue, TransferType.UPLOAD)
         )
     }
 
@@ -150,13 +150,21 @@ class TransferRepositoryImpl(
         fileIds: List<String>,
         sessionId: String
     ): AppResult<Int> = AppResult.Success(
-        enqueueBatch(fileIds, TransferType.BACKUP, sessionId)
+        enqueueBatch(fileIds, TransferType.BACKUP, backupSessionId = sessionId)
+    )
+
+    override suspend fun enqueueMigrationBatch(
+        fileIds: List<String>,
+        sessionId: String
+    ): AppResult<Int> = AppResult.Success(
+        enqueueBatch(fileIds, TransferType.MIGRATION, importSessionId = sessionId)
     )
 
     private suspend fun enqueueBatch(
         fileIds: List<String>,
         type: TransferType,
-        sessionId: String?
+        backupSessionId: String? = null,
+        importSessionId: String? = null
     ): Int {
         if (fileIds.isEmpty()) return 0
 
@@ -169,8 +177,8 @@ class TransferRepositoryImpl(
         for (chunk in fileIds.chunked(SQL_BATCH)) enqueueLock.withLock {
             val alreadyQueued = transferDao.unfinishedFileIds(chunk).toSet()
             waiting += alreadyQueued.size
-            if (sessionId != null && alreadyQueued.isNotEmpty()) {
-                transferDao.adoptIntoSession(alreadyQueued.toList(), sessionId)
+            if (backupSessionId != null && alreadyQueued.isNotEmpty()) {
+                transferDao.adoptIntoSession(alreadyQueued.toList(), backupSessionId)
             }
             val now = System.currentTimeMillis()
             val transfers = mutableListOf<TransferEntity>()
@@ -204,7 +212,8 @@ class TransferRepositoryImpl(
                     sizeBytes = entity.sizeBytes,
                     state = TransferState.QUEUED,
                     priority = 0,
-                    backupSessionId = sessionId,
+                    backupSessionId = backupSessionId,
+                    importSessionId = importSessionId,
                     createdAt = now,
                     updatedAt = now
                 )

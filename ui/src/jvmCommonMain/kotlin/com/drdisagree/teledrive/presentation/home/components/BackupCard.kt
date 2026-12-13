@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,6 +100,66 @@ internal fun BackupCard(
     onOpenTransfers: () -> Unit,
     onRetryFailedTransfers: () -> Unit
 ) {
+    // Healthy and idle: one quiet status line, not a hero card. The card (and
+    // its gradient) is for states that need action: running, paused, failed,
+    // pending, or no backup folders chosen yet.
+    val healthy = state.activeBackup == null && !state.rebuilding &&
+            state.transferProgress.count == 0 && state.failedTransferCount == 0 &&
+            state.failedCount == 0 && state.pendingCount == 0 &&
+            state.localOnlyCount == 0 && state.backupFoldersSelected &&
+            state.backedUpCount >= state.totalFiles
+    if (healthy) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onChooseFolders)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (state.offline) {
+                    Icons.Filled.CloudOff
+                } else {
+                    Icons.Filled.CloudDone
+                },
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (state.totalFiles == 0) {
+                        stringResource(Res.string.home_backup_nothing_to_back_up)
+                    } else {
+                        stringResource(Res.string.app_backed_up)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = backupFreshnessLabel(
+                        autoBackupEnabled = state.autoBackupEnabled,
+                        lastBackupAt = state.lastBackupAt,
+                        totalFiles = state.totalFiles,
+                        backedUpCount = state.backedUpCount
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onScanNow, enabled = !scanning) {
+                Text(
+                    if (scanning) {
+                        stringResource(Res.string.home_scanning)
+                    } else {
+                        stringResource(Res.string.home_scan_now)
+                    }
+                )
+            }
+        }
+        return
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(

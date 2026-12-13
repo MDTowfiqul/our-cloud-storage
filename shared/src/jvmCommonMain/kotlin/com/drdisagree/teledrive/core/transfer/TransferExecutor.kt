@@ -25,6 +25,7 @@ import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.local.entity.FilePartEntity
 import com.drdisagree.teledrive.data.local.entity.TransferEntity
+import com.drdisagree.teledrive.data.remote.telegram.ExtraFields
 import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
 import com.drdisagree.teledrive.data.remote.telegram.RemoteFileManifest
 import com.drdisagree.teledrive.data.repository.FileBase
@@ -104,7 +105,9 @@ class TransferExecutor(
 
     suspend fun execute(transfer: TransferEntity): TransferOutcome = try {
         when (transfer.type) {
-            TransferType.UPLOAD, TransferType.BACKUP -> executeUpload(transfer)
+            TransferType.UPLOAD, TransferType.BACKUP, TransferType.MIGRATION ->
+                executeUpload(transfer)
+
             TransferType.DOWNLOAD, TransferType.RESTORE -> executeDownload(transfer)
         }
     } catch (_: KeyUnavailableException) {
@@ -177,14 +180,17 @@ class TransferExecutor(
             contentHash = contentHash,
             hidden = entity.isHidden,
             archived = entity.isArchived,
+            favorite = entity.isFavorite,
+            trashedAt = entity.trashedAt,
             encrypted = encrypt,
             createdAt = entity.createdAt,
             modifiedAt = entity.modifiedAt,
             width = entity.width,
             height = entity.height,
-            durationMs = entity.durationMs
+            durationMs = entity.durationMs,
+            extra = ExtraFields.fromText(entity.manifestExtra)
         )
-        val caption = manifestCodec.encode(manifest, encrypt, chatId)
+        val caption = manifestCodec.encodeFitted(manifest, encrypt, chatId).caption
 
         fileDao.setBackupState(entity.id, BackupState.UPLOADING)
 

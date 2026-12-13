@@ -110,7 +110,7 @@ class CollectionSectionsTest {
                 viewModel {
                     GalleryViewModel(
                         get(), files, unused(), unused(), settings, unused(),
-                        MakeAvailableOfflineUseCase(files, unused()), FileClipboard()
+                        MakeAvailableOfflineUseCase(files, unused()), FileClipboard(), unused()
                     )
                 }
             })

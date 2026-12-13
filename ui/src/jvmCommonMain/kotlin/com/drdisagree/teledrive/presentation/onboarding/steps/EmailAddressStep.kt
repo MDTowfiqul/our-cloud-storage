@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.drdisagree.teledrive.presentation.common.UiText
 import com.drdisagree.teledrive.resources.Res
@@ -36,6 +38,9 @@ internal fun EmailAddressStep(
             onChange = { email = it },
             label = stringResource(Res.string.onboarding_email_label),
             keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Done,
+            onImeAction = { if (!working && email.isNotBlank()) onSubmit(email) },
+            autofillContentType = ContentType.EmailAddress,
             enabled = !working
         )
         ErrorAndAction(

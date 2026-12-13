@@ -9,12 +9,28 @@ UI (Plus Jakarta Sans).
   (Apache-2.0) — see `NOTICE`, `LICENSE`, `README.upstream.md`
 - UI inspiration: Awd TeleDrive and Telistore's monochrome design
 
-## Features (Phase 1)
+## Features
 
 Multiple drives (private channels), folders, gallery, search, starred,
 collections, notes, trash, transfers with pause/resume, auto backup with
 Wi-Fi/charging rules and version keeping, optional AES-256-GCM encryption,
 streaming playback with seeking, deduplication, biometric app lock.
+
+**Google Photos migration (v0.2.0):** import Google Takeout archives
+(2 GB parts recommended) from Settings or the Home card. Streaming import
+with a bounded staging window (no need to extract the whole library),
+SHA-256 dedupe (album duplicates become server-side copies, never
+re-uploaded), taken dates/favorites/description/geo from Takeout sidecars,
+albums as folders, pause/resume across reboots, Wi-Fi/charging options,
+and a final report. Defaults: active drive, `Google Photos/Photos from
+YYYY/` layout, album copies on, people metadata off, Trash skipped.
+
+**v0.2.0 unslop fixes:** failed loads now show an error with retry instead
+of an empty drive; onboarding Back steps back instead of exiting; Home's
+empty-state upload opens the picker; Gallery empty state can upload;
+48dp bottom-nav targets; dead "Pure black" toggle removed; keyboard
+submit + SMS autofill on onboarding fields; external-link affordances in
+About; tabular figures for storage/transfer numbers.
 
 Phase 2 (planned): Books reader, Courses/Lectures player, family
 Photos/People, App Backups, Vault, Tools.

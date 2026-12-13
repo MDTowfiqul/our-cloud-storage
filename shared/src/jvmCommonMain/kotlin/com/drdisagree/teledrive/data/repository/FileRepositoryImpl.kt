@@ -22,7 +22,6 @@ import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
 import com.drdisagree.teledrive.core.publish.PublishScheduler
 import com.drdisagree.teledrive.core.telegram.TelegramClient
 import com.drdisagree.teledrive.core.telegram.TelegramDownloadEvent
-import com.drdisagree.teledrive.core.telegram.TelegramException
 import com.drdisagree.teledrive.core.transfer.PreviewUploader
 import com.drdisagree.teledrive.data.local.FileQueryBuilder
 import com.drdisagree.teledrive.data.local.NameSortKey
@@ -32,8 +31,6 @@ import com.drdisagree.teledrive.data.local.dao.FolderDao
 import com.drdisagree.teledrive.data.local.entity.FileEntity
 import com.drdisagree.teledrive.data.local.entity.FolderEntity
 import com.drdisagree.teledrive.data.mapper.toDomain
-import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
-import com.drdisagree.teledrive.data.remote.telegram.RemoteFileManifest
 import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.DriveFile
 import com.drdisagree.teledrive.domain.model.DriveFolder
@@ -69,7 +66,6 @@ class FileRepositoryImpl(
     private val publishScheduler: PublishScheduler,
     private val localCopyDeleter: LocalCopyDeleter,
     private val telegramClient: TelegramClient,
-    private val manifestCodec: ManifestCodec,
     private val folderPathResolver: FolderPathResolver,
     private val activeChannel: ActiveChannel,
     private val noteStore: NoteStore,
@@ -77,7 +73,8 @@ class FileRepositoryImpl(
     private val driveKeys: DriveKeys,
     private val settingsRepository: SettingsRepository,
     private val fileImporter: FileImporter,
-    private val mediaMetadataExtractor: MediaMetadataExtractor
+    private val mediaMetadataExtractor: MediaMetadataExtractor,
+    private val remoteFileCopier: RemoteFileCopier
 ) : FileRepository {
 
     override suspend fun resolveImportFolder(relativePath: String, parentId: String?): String? =
@@ -378,6 +375,11 @@ class FileRepositoryImpl(
         return AppResult.Success(Unit)
     }
 
+    /**
+     * Server-side copies only: dates, flags and caption extra are preserved, the local
+     * file is never duplicated, and a source with no remote copy yet fails instead of
+     * leaving a local-only row nothing will ever upload.
+     */
     override suspend fun copyFiles(
         ids: List<String>,
         targetFolderId: String?
@@ -385,47 +387,12 @@ class FileRepositoryImpl(
         if (targetFolderId != null && folderDao.byId(targetFolderId) == null) {
             return AppResult.Failure(AppError.NotFound)
         }
-        val existingNames = fileDao.namesInFolder(targetFolderId).toMutableList()
         var copied = 0
         var lastError: AppError? = null
-
         for (source in rowsByIds(ids)) {
-            val name = FileNameUtils.uniqueName(source.name) { candidate ->
-                existingNames.any { it.equals(candidate, ignoreCase = true) }
-            }
-            val now = System.currentTimeMillis()
-            val copy = source.copy(
-                id = UUID.randomUUID().toString(),
-                folderId = targetFolderId,
-                name = name,
-                chatId = null,
-                messageId = null,
-                remoteFileId = null,
-                remoteUniqueId = null,
-                backupState = BackupState.NONE,
-                localPath = duplicateLocalCopy(source.localPath, name),
-                trashedAt = null,
-                preTrashFolderId = null,
-                addedAt = now,
-                modifiedAt = now
-            )
-
-            val remoteFileId = source.remoteFileId
-            val sourceChatId = source.chatId
-            if (remoteFileId != null && sourceChatId != null) {
-                when (val result = copyRemote(copy, remoteFileId, sourceChatId)) {
-                    is AppResult.Success -> {
-                        fileDao.upsert(result.value)
-                        existingNames.add(name)
-                        copied++
-                    }
-
-                    is AppResult.Failure -> lastError = result.error
-                }
-            } else {
-                fileDao.upsert(copy)
-                existingNames.add(name)
-                copied++
+            when (val result = remoteFileCopier.copy(source, targetFolderId)) {
+                is AppResult.Success -> copied++
+                is AppResult.Failure -> lastError = result.error
             }
         }
         return if (copied == 0 && lastError != null) {
@@ -433,59 +400,6 @@ class FileRepositoryImpl(
         } else {
             AppResult.Success(copied)
         }
-    }
-
-    private suspend fun copyRemote(
-        copy: FileEntity,
-        remoteFileId: String,
-        chatId: Long
-    ): AppResult<FileEntity> = try {
-        val manifest = RemoteFileManifest(
-            fileId = copy.id,
-            name = copy.name,
-            folderPath = folderPathResolver.pathOf(copy.folderId),
-            folderId = copy.folderId,
-            mimeType = copy.mimeType,
-            sizeBytes = copy.sizeBytes,
-            contentHash = copy.contentHash,
-            hidden = copy.isHidden,
-            archived = copy.isArchived,
-            favorite = copy.isFavorite,
-            encrypted = copy.isEncrypted,
-            createdAt = copy.createdAt,
-            modifiedAt = copy.modifiedAt,
-            width = copy.width,
-            height = copy.height,
-            durationMs = copy.durationMs
-        )
-        val document = telegramClient.copyDocument(
-            chatId = chatId,
-            remoteFileId = remoteFileId,
-            fileName = if (copy.isEncrypted) "${copy.id}.tde" else copy.name,
-            mimeType = if (copy.isEncrypted) "application/octet-stream" else copy.mimeType,
-            caption = manifestCodec.encode(manifest, copy.isEncrypted, chatId)
-        )
-        AppResult.Success(
-            copy.copy(
-                chatId = document.chatId,
-                messageId = document.messageId,
-                remoteFileId = document.remoteFileId,
-                remoteUniqueId = document.uniqueFileId,
-                backupState = BackupState.BACKED_UP
-            )
-        )
-    } catch (e: TelegramException) {
-        AppResult.Failure(
-            if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
-            else AppError.TelegramError(e.code, e.message)
-        )
-    }
-
-    private fun duplicateLocalCopy(sourcePath: String?, name: String): String? {
-        val source = sourcePath?.let(::File)?.takeIf { it.exists() } ?: return null
-        val target = File(source.parentFile, name)
-        return runCatching { source.copyTo(target, overwrite = false).absolutePath }
-            .getOrNull()
     }
 
     override suspend fun moveFolder(id: String, targetParentId: String?): AppResult<Unit> {
@@ -749,16 +663,26 @@ class FileRepositoryImpl(
         val source = File(localPath)
         if (!source.exists() || !source.isFile) return null
 
-        // Rows without a remote copy do not count, so an interrupted upload can be retried.
         fileDao.byLocalPath(source.absolutePath, activeChannel.id())
-            ?.takeIf { it.trashedAt == null && it.messageId != null && holdsSameContent(it, source) }
+            ?.takeIf {
+                it.trashedAt == null &&
+                        (it.messageId != null ||
+                                it.backupState == BackupState.QUEUED ||
+                                it.backupState == BackupState.UPLOADING) &&
+                        holdsSameContent(it, source)
+            }
             ?.let { return it.toDomain() }
 
+        // Hash lookup including queued rows: bytes already on their way to the drive
+        // must not be uploaded twice. Failed or never-queued rows do not count, so an
+        // interrupted upload can still be retried by importing again.
         val candidates = fileDao.liveMatchesBySize(source.length(), activeChannel.id())
-        if (candidates.isEmpty()) return null
-
         val localHash = Hashing.sha256(source) ?: return null
-        return candidates.firstOrNull { it.contentHash == localHash }?.toDomain()
+        candidates.firstOrNull { it.contentHash == localHash }
+            ?.let { return it.toDomain() }
+        return fileDao.byContentHash(localHash, activeChannel.id())
+            .firstOrNull { it.sizeBytes == source.length() }
+            ?.toDomain()
     }
 
     private fun holdsSameContent(entity: FileEntity, source: File): Boolean {

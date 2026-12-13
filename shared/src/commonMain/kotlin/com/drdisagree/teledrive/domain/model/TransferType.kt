@@ -4,7 +4,8 @@ enum class TransferType {
     UPLOAD,
     DOWNLOAD,
     BACKUP,
-    RESTORE;
+    RESTORE,
+    MIGRATION;
 
     val isIncoming: Boolean
         get() = this == DOWNLOAD || this == RESTORE

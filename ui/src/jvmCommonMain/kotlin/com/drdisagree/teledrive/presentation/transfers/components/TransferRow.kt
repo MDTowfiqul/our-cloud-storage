@@ -47,6 +47,7 @@ import com.drdisagree.teledrive.resources.transfer_stage_joining
 import com.drdisagree.teledrive.resources.transfer_stage_sealing
 import com.drdisagree.teledrive.resources.transfer_stage_verifying
 import com.drdisagree.teledrive.resources.transfer_type_backup
+import com.drdisagree.teledrive.resources.transfer_type_migration
 import com.drdisagree.teledrive.resources.transfer_type_download
 import com.drdisagree.teledrive.resources.transfer_type_restore
 import com.drdisagree.teledrive.resources.transfer_type_upload
@@ -91,6 +92,7 @@ internal fun TransferRow(
                                     TransferType.DOWNLOAD -> stringResource(Res.string.transfer_type_download)
                                     TransferType.BACKUP -> stringResource(Res.string.transfer_type_backup)
                                     TransferType.RESTORE -> stringResource(Res.string.transfer_type_restore)
+                                    TransferType.MIGRATION -> stringResource(Res.string.transfer_type_migration)
                                 }
                             )
                             append(" · ")

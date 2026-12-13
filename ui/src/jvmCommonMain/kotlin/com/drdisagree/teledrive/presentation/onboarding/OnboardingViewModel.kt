@@ -145,6 +145,62 @@ class OnboardingViewModel(
         _uiState.update { it.copy(step = OnboardingStep.API_CREDENTIALS, error = null) }
     }
 
+    /** Whether Back has somewhere honest to go from the current step. */
+    fun canGoBack(): Boolean {
+        val current = _uiState.value
+        if (current.working || current.finishing) return false
+        return when (current.step) {
+            // Welcome is the start; Permissions sits after sign-in, so there is
+            // no earlier step to return to without signing out.
+            OnboardingStep.WELCOME, OnboardingStep.PERMISSIONS, OnboardingStep.DONE -> false
+            OnboardingStep.CHANNEL_SELECT -> platformCapabilities.requiresPermissions
+            else -> true
+        }
+    }
+
+    /**
+     * Steps back one screen. From a code/password step the only way back to
+     * phone entry is restarting authentication (as [cancelQrLogin] does):
+     * TDLib will not take a new number while it waits for a code, and the
+     * likeliest reason to go back is a mistyped number.
+     */
+    fun goBack() {
+        if (!canGoBack()) return
+        val current = _uiState.value
+        when (current.step) {
+            OnboardingStep.API_CREDENTIALS ->
+                _uiState.update { it.copy(step = OnboardingStep.WELCOME, error = null) }
+
+            OnboardingStep.PHONE -> if (current.qrMode) {
+                cancelQrLogin()
+            } else {
+                _uiState.update { it.copy(step = OnboardingStep.API_CREDENTIALS, error = null) }
+            }
+
+            OnboardingStep.EMAIL_ADDRESS, OnboardingStep.EMAIL_CODE,
+            OnboardingStep.CODE, OnboardingStep.PASSWORD -> {
+                _uiState.update {
+                    it.copy(
+                        step = OnboardingStep.PHONE,
+                        qrMode = false,
+                        qrLink = null,
+                        registrationRequired = false,
+                        error = null
+                    )
+                }
+                viewModelScope.launch { telegramAuthRepository.restartAuthentication() }
+            }
+
+            OnboardingStep.CHANNEL_SELECT ->
+                _uiState.update { it.copy(step = OnboardingStep.PERMISSIONS, error = null) }
+
+            OnboardingStep.BACKUP_SETUP ->
+                _uiState.update { it.copy(step = OnboardingStep.CHANNEL_SELECT, error = null) }
+
+            OnboardingStep.WELCOME, OnboardingStep.PERMISSIONS, OnboardingStep.DONE -> Unit
+        }
+    }
+
     fun submitCredentials(apiIdText: String, apiHash: String) {
         val apiId = apiIdText.trim().toIntOrNull()
         if (apiId == null || apiId <= 0) {

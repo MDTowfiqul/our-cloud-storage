@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.data.remote.telegram
 import kotlin.io.encoding.Base64
 import com.drdisagree.teledrive.core.crypto.DriveKeys
 import com.drdisagree.teledrive.core.crypto.StreamCrypto
+import com.drdisagree.teledrive.core.migrate.CaptionExtra
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -37,6 +38,32 @@ class ManifestCodec(
             PREFIX_PLAIN + payload
         }
     }
+
+    /**
+     * Encodes within Telegram's caption limit, reducing extra fields deterministically
+     * (see CaptionExtra) instead of letting the upload fail on a long description.
+     * Returns the caption and whether anything was reduced, so callers can report it.
+     * The entity keeps the full extra; only this caption copy is reduced.
+     */
+    fun encodeFitted(
+        manifest: RemoteFileManifest,
+        encrypt: Boolean,
+        chatId: Long?,
+        limit: Int = CAPTION_LIMIT
+    ): FittedCaption {
+        var current = manifest
+        var caption = encode(current, encrypt, chatId)
+        var reduced = false
+        while (caption.length > limit) {
+            val extra = CaptionExtra.reduce(current.extra) ?: break
+            current = current.copy(extra = extra)
+            caption = encode(current, encrypt, chatId)
+            reduced = true
+        }
+        return FittedCaption(caption, reduced)
+    }
+
+    data class FittedCaption(val caption: String, val reduced: Boolean)
 
     fun decode(caption: String, chatId: Long?): RemoteFileManifest? = runCatching {
         when {
@@ -84,6 +111,7 @@ class ManifestCodec(
     }
 
     companion object {
+        const val CAPTION_LIMIT = 1024
         private const val PREFIX_PLAIN = "td1:"
         private const val PREFIX_ENCRYPTED = "tde1:"
         private const val PREFIX_DRIVE_KEY = "tdk1:"

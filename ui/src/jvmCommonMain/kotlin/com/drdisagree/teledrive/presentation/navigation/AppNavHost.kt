@@ -20,6 +20,8 @@ import com.drdisagree.teledrive.presentation.collection.CollectionScreen
 import com.drdisagree.teledrive.presentation.files.FilesScreen
 import com.drdisagree.teledrive.presentation.gallery.GalleryScreen
 import com.drdisagree.teledrive.presentation.home.HomeScreen
+import com.drdisagree.teledrive.presentation.migrate.MigrateReportScreen
+import com.drdisagree.teledrive.presentation.migrate.MigrateScreen
 import com.drdisagree.teledrive.presentation.navigateTopLevel
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 import com.drdisagree.teledrive.presentation.navigation.NavigationTransitions.isPeerSwitch
@@ -123,6 +125,11 @@ fun AppNavHost(
                         navController.navigateOnce(
                             Route.SettingsSection(SettingsSectionType.SECURITY.name)
                         )
+                    },
+                    onOpenSearch = { navController.navigateOnce(Route.Search()) },
+                    onOpenMigration = { sessionId ->
+                        if (sessionId == null) navController.navigateOnce(Route.Migrate)
+                        else navController.navigateOnce(Route.MigrateReport(sessionId))
                     }
                 )
             }
@@ -180,7 +187,8 @@ fun AppNavHost(
                     },
                     onOpenFolder = { folderId, fileId ->
                         navController.navigateOnce(Route.Files(folderId, fileId))
-                    }
+                    },
+                    onOpenSearch = { navController.navigateOnce(Route.Search()) }
                 )
             }
         }
@@ -193,6 +201,7 @@ fun AppNavHost(
                     onOpenFolder = { folderId, fileId ->
                         navController.navigateOnce(Route.Files(folderId, fileId))
                     },
+                    onOpenSearch = { navController.navigateOnce(Route.Search()) },
                     onBack = { navController.popBackStackOnce() }
                 )
             }
@@ -250,7 +259,8 @@ fun AppNavHost(
                     onBack = null,
                     onOpenSection = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))
-                    }
+                    },
+                    onOpenMigration = { navController.navigateOnce(Route.Migrate) }
                 )
             }
         }
@@ -277,6 +287,19 @@ fun AppNavHost(
         }
         composable<Route.Proxy> {
             ProxyScreen(onBack = { navController.popBackStackOnce() })
+        }
+        composable<Route.Migrate> {
+            MigrateScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenTransfers = { navController.navigateOnce(Route.Transfers) }
+            )
+        }
+        composable<Route.MigrateReport> { entry ->
+            MigrateReportScreen(
+                sessionId = entry.toRoute<Route.MigrateReport>().sessionId,
+                onBack = { navController.popBackStackOnce() },
+                onOpenTransfers = { navController.navigateOnce(Route.Transfers) }
+            )
         }
     }
 }

@@ -35,6 +35,9 @@ interface TransferRepository {
      */
     suspend fun enqueueBackupBatch(fileIds: List<String>, sessionId: String): AppResult<Int>
 
+    /** Migration uploads, held by the session's Wi-Fi/charging gate in the drainer. */
+    suspend fun enqueueMigrationBatch(fileIds: List<String>, sessionId: String): AppResult<Int>
+
     suspend fun enqueueDownload(fileId: String, priority: Int = 0): AppResult<String>
 
     suspend fun pause(id: String)

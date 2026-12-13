@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.presentation.common.UiText
@@ -67,6 +68,8 @@ internal fun CredentialsStep(
             onChange = { apiId = it },
             label = stringResource(Res.string.onboarding_api_id),
             keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Next,
+            monospace = true,
             enabled = !working
         )
         Spacer(Modifier.height(12.dp))
@@ -74,6 +77,9 @@ internal fun CredentialsStep(
             value = apiHash,
             onChange = { apiHash = it },
             label = stringResource(Res.string.onboarding_api_hash),
+            imeAction = ImeAction.Done,
+            onImeAction = { if (!working) onSubmit(apiId, apiHash) },
+            monospace = true,
             enabled = !working
         )
         ErrorAndAction(

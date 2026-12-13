@@ -54,7 +54,8 @@ class TransferQueueWorker(
                             title = applicationContext.getString(
                                 when (transfer.type) {
                                     TransferType.UPLOAD,
-                                    TransferType.BACKUP -> R.string.notification_upload_failed
+                                    TransferType.BACKUP,
+                                    TransferType.MIGRATION -> R.string.notification_upload_failed
 
                                     TransferType.DOWNLOAD,
                                     TransferType.RESTORE -> R.string.notification_download_failed
@@ -177,7 +178,8 @@ class TransferQueueWorker(
     }
 
     private val TransferType.isUpload: Boolean
-        get() = this == TransferType.UPLOAD || this == TransferType.BACKUP
+        get() = this == TransferType.UPLOAD || this == TransferType.BACKUP ||
+                this == TransferType.MIGRATION
 
     companion object {
         const val UNIQUE_NAME = "transfer_queue"

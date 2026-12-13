@@ -81,4 +81,10 @@ sealed interface Route {
 
     @Serializable
     data object Proxy : Route
+
+    @Serializable
+    data object Migrate : Route
+
+    @Serializable
+    data class MigrateReport(val sessionId: String) : Route
 }

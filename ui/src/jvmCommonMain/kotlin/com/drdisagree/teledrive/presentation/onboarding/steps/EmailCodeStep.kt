@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.drdisagree.teledrive.core.telegram.CodeDeliveryChannel
 import com.drdisagree.teledrive.presentation.common.UiText
@@ -42,6 +43,8 @@ internal fun EmailCodeStep(
             },
             label = stringResource(Res.string.onboarding_code),
             keyboardType = KeyboardType.NumberPassword,
+            imeAction = ImeAction.Done,
+            onImeAction = { if (!working && code.isNotBlank()) onSubmit(code) },
             enabled = !working
         )
         ErrorAndAction(

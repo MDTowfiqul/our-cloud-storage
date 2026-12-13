@@ -1,10 +1,5 @@
 package com.drdisagree.teledrive.presentation.gallery
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +32,7 @@ import androidx.compose.material.icons.filled.StarOutline
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Info
@@ -49,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,15 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.drdisagree.teledrive.domain.model.MediaAlbum
@@ -84,6 +77,7 @@ import com.drdisagree.teledrive.presentation.components.BottomBarSnackbarHost
 import com.drdisagree.teledrive.presentation.components.CollectionShortcuts
 import com.drdisagree.teledrive.presentation.components.ConfirmDialog
 import com.drdisagree.teledrive.presentation.components.EmptyState
+import com.drdisagree.teledrive.presentation.components.ErrorState
 import com.drdisagree.teledrive.presentation.components.FastScroller
 import com.drdisagree.teledrive.presentation.components.FastScrollerGutter
 import com.drdisagree.teledrive.presentation.components.FileGridItem
@@ -122,6 +116,7 @@ import com.drdisagree.teledrive.presentation.gallery.components.DayHeaderRow
 import com.drdisagree.teledrive.presentation.gallery.components.GalleryTabSelector
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.teledrive.presentation.navigation.TopLevelDestination
+import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.teledrive.presentation.preview.PreviewSequence
 import com.drdisagree.teledrive.resources.Res
@@ -149,7 +144,11 @@ import com.drdisagree.teledrive.resources.files_move_here
 import com.drdisagree.teledrive.resources.files_move_to
 import com.drdisagree.teledrive.resources.files_rename_folder
 import com.drdisagree.teledrive.resources.files_sort
+import com.drdisagree.teledrive.resources.files_add_files
+import com.drdisagree.teledrive.resources.files_search
+import com.drdisagree.teledrive.resources.gallery_load_failed
 import com.drdisagree.teledrive.resources.gallery_no_media
+import com.drdisagree.teledrive.resources.gallery_upload
 import com.drdisagree.teledrive.resources.gallery_photos_videos_appear_here
 import com.drdisagree.teledrive.resources.gallery_title
 import com.drdisagree.teledrive.resources.info_details
@@ -176,6 +175,7 @@ fun GalleryScreen(
     onOpenFolder: ((String, String) -> Unit)?,
     onBack: (() -> Unit)? = null,
     onShowFiles: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
     viewModel: GalleryViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -188,6 +188,13 @@ fun GalleryScreen(
     val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
 
     CollectSnackbarMessages(viewModel.messages, snackbarHostState)
+
+    val uploadPicker = LocalMultiFilePicker.current
+    val onPickUploads = {
+        uploadPicker.pick { references ->
+            if (references.isNotEmpty()) viewModel.importAndUpload(references)
+        }
+    }
 
     if (showMovePicker) {
         FolderPickerHost(
@@ -521,29 +528,7 @@ fun GalleryScreen(
                 if (!acted && contextCreatedSelection) viewModel.clearSelection()
             }
         )
-        var tabsVisible by remember { mutableStateOf(true) }
-        val mediaScrolls by remember(scrolled) {
-            derivedStateOf { scrolled.canScrollForward || scrolled.canScrollBackward }
-        }
-        LaunchedEffect(state.tab) { tabsVisible = true }
-        LaunchedEffect(mediaScrolls) { if (!mediaScrolls) tabsVisible = true }
-        val tabScrollConnection = remember {
-            object : NestedScrollConnection {
-                @Suppress("SameReturnValue")
-                override fun onPreScroll(
-                    available: Offset,
-                    source: NestedScrollSource
-                ): Offset {
-                    if (!mediaScrolls) return Offset.Zero
-                    when {
-                        available.y < -TAB_SCROLL_THRESHOLD -> tabsVisible = false
-                        available.y > TAB_SCROLL_THRESHOLD -> tabsVisible = true
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-
+        // Tabs stay pinned: a primary control does not move while scrolling.
         GlassScaffold(
             snackbarHost = {
                 BottomBarSnackbarHost(
@@ -708,6 +693,24 @@ fun GalleryScreen(
                                 val albumsShown = !state.isAlbumView && state.tab == GalleryTab.ALBUMS
                                 GlassToolbarItem {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        onOpenSearch?.let { openSearch ->
+                                            IconTooltip(label = stringResource(Res.string.files_search)) {
+                                                IconButton(onClick = openSearch) {
+                                                    Icon(
+                                                        Icons.Filled.Search,
+                                                        contentDescription = stringResource(Res.string.files_search)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        IconTooltip(label = stringResource(Res.string.files_add_files)) {
+                                            IconButton(onClick = onPickUploads) {
+                                                Icon(
+                                                    Icons.Filled.Upload,
+                                                    contentDescription = stringResource(Res.string.files_add_files)
+                                                )
+                                            }
+                                        }
                                         RefreshAction(refreshing = refreshing, onRefresh = viewModel::refresh)
                                         var showSortMenu by remember { mutableStateOf(false) }
                                         Box {
@@ -745,16 +748,10 @@ fun GalleryScreen(
                         )
                     }
                         if (!state.isAlbumView) {
-                            AnimatedVisibility(
-                                visible = tabsVisible,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                GalleryTabSelector(
-                                    selected = state.tab,
-                                    onSelect = viewModel::setTab
-                                )
-                            }
+                            GalleryTabSelector(
+                                selected = state.tab,
+                                onSelect = viewModel::setTab
+                            )
                         }
                     }
             }
@@ -762,11 +759,7 @@ fun GalleryScreen(
             val density = LocalDensity.current
             val contentTop = padding.calculateTopPadding()
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(tabScrollConnection)
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 if (state.tab == GalleryTab.ALBUMS && !state.isAlbumView) {
                     if (!state.loaded) {
                         CollectionSkeleton(
@@ -929,11 +922,21 @@ fun GalleryScreen(
                             )
                         }
 
+                        // A failed load is not an empty gallery; say so and offer retry.
+                        media.loadState.refresh is LoadState.Error && media.itemCount == 0 ->
+                            ErrorState(
+                                message = stringResource(Res.string.gallery_load_failed),
+                                modifier = Modifier.padding(top = contentTop),
+                                onRetry = { media.retry() }
+                            )
+
                         media.itemCount == 0 -> EmptyState(
                             icon = Icons.Outlined.Photo,
                             title = stringResource(Res.string.gallery_no_media),
                             description = stringResource(Res.string.gallery_photos_videos_appear_here),
-                            modifier = Modifier.padding(top = contentTop)
+                            modifier = Modifier.padding(top = contentTop),
+                            actionLabel = stringResource(Res.string.gallery_upload),
+                            onAction = onPickUploads
                         )
 
                         state.viewMode == ViewMode.LIST -> Box(Modifier.fillMaxSize()) {
@@ -1101,4 +1104,3 @@ fun GalleryScreen(
     }
 }
 
-private const val TAB_SCROLL_THRESHOLD = 6f

@@ -180,6 +180,9 @@
     <string name="onboarding_continue_without">Continue without it</string>
     <string name="onboarding_files_live_own_private">Your files live in your own private Telegram channel. Your account, your storage, your control.</string>
     <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_welcome_api_keys">You'll need free API keys from Telegram — about two minutes, once.</string>
+    <string name="onboarding_open_my_drive">Open my drive</string>
+    <string name="onboarding_syncing_drive">Syncing your drive…</string>
     <string name="onboarding_got">Got it</string>
     <string name="onboarding_opening">Opening</string>
     <string name="onboarding_sign">Sign in</string>
@@ -377,6 +380,7 @@
     <string name="files_move_to">Move to</string>
     <string name="files_new_folder">New folder</string>
     <string name="files_nothing_here_yet">Nothing here yet</string>
+    <string name="files_load_failed">Couldn't load your files. Try again. If it keeps happening, check your connection.</string>
     <string name="files_only_files_verified_telegram">Only files with a verified Telegram backup will be removed from this device.</string>
     <string name="files_rename_file">Rename file</string>
     <string name="files_rename_folder">Rename folder</string>
@@ -462,6 +466,8 @@
     <string name="gallery_albums_appear_organise_media">Albums appear as you organise media into folders.</string>
     <string name="gallery_no_albums">No albums</string>
     <string name="gallery_no_media">No media</string>
+    <string name="gallery_upload">Upload photos</string>
+    <string name="gallery_load_failed">Couldn't load your photos. Try again. If it keeps happening, check your connection.</string>
     <string name="gallery_photos_videos_appear_here">Photos and videos appear here after import or backup.</string>
     <string name="gallery_tab_albums">Albums</string>
     <string name="gallery_tab_all">All</string>
@@ -977,7 +983,7 @@
     <string name="about_section_updates">Updates</string>
     <string name="about_source_code">Source code</string>
     <string name="about_source_code_summary">Built on Mahmud0808/TeleDrive (Apache-2.0)</string>
-    <string name="about_tagline">Towfiqul's personal cloud drive, stored in a private Telegram channel. Built on Mahmud0808/TeleDrive (Apache-2.0), inspired by Awd TeleDrive and Telistore.</string>
+    <string name="about_tagline">Towfiqul's personal cloud drive, in a private Telegram channel.</string>
     <string name="about_telegram">Our Family on Telegram</string>
     <string name="about_telegram_summary">Announcements and discussion</string>
     <string name="about_update_download">Download</string>
@@ -1035,7 +1041,7 @@
     <string name="error_telegram">Telegram error: %1$s</string>
     <string name="error_timed_out">The operation timed out</string>
     <string name="error_transfer_incomplete">Transfer did not finish</string>
-    <string name="error_unknown">Something went wrong</string>
+    <string name="error_unknown">That didn't work. Try again. If it keeps happening, check your connection.</string>
     <string name="error_image_unreadable">Couldn't read that image</string>
 
     <!-- Settings choice labels -->
@@ -1137,4 +1143,86 @@
         <item>Rainbow</item>
         <item>Fruit salad</item>
     </string-array>
+    <string name="transfer_type_migration">Migration</string>
+    <string name="migrate_title">Migrate from Google Photos</string>
+    <string name="migrate_settings_subtitle">Import a Google Takeout export into this drive</string>
+    <string name="migrate_home_card_title">Google Photos migration</string>
+    <string name="migrate_home_card_progress">%1$d of %2$d items done</string>
+    <string name="migrate_home_card_paused">Paused · %1$d of %2$d items done</string>
+    <string name="migrate_home_card_done">Finished · tap for the report</string>
+    <string name="migrate_home_card_done_failures">Finished with %1$d failures · tap for the report</string>
+    <string name="migrate_step_explain">Get your photos out of Google</string>
+    <string name="migrate_explain_body">Google no longer lets apps read your whole Photos library, so the way out is Google Takeout: your photos and videos at original quality, with albums, dates and favorites.
+
+1. Open takeout.google.com and deselect everything.
+2. Tick only Google Photos.
+3. Choose .zip with a 2 GB archive size, delivered by download link.
+4. Download one part at a time, import it here, then delete the zip and fetch the next part.
+
+A 15 GB library is about eight 2 GB parts. You do not need space for the whole library on this phone, only a working window while each part imports. Uploads run one at a time and can take hours, so keep the phone plugged in and on Wi-Fi. You can pause and resume across days; nothing already imported is uploaded twice.</string>
+    <string name="migrate_open_takeout">Open Google Takeout</string>
+    <string name="migrate_have_files">I already have the files</string>
+    <string name="migrate_step_pick">Pick your Takeout files</string>
+    <string name="migrate_pick_body">Pick one or more takeout-*.zip parts, or a folder holding the zips or an already-extracted Takeout. Access is kept across restarts so the import can resume.</string>
+    <string name="migrate_pick_zips">Pick zip files</string>
+    <string name="migrate_pick_folder">Pick a folder</string>
+    <string name="migrate_picked_count">%1$d source(s) picked</string>
+    <string name="migrate_scan">Scan</string>
+    <string name="migrate_scanning">Scanning %1$s…</string>
+    <string name="migrate_scanning_entries">%1$d entries seen</string>
+    <string name="migrate_step_summary">What was found</string>
+    <string name="migrate_summary_media">%1$d photos · %2$d videos · %3$s</string>
+    <string name="migrate_summary_albums">%1$d albums · %2$d album copies</string>
+    <string name="migrate_summary_dates">Taken between %1$s and %2$s</string>
+    <string name="migrate_summary_duplicates">About %1$d duplicates across albums (estimate; proven by hashing during import, never re-uploaded)</string>
+    <string name="migrate_summary_in_drive">About %1$d already in this drive (estimate)</string>
+    <string name="migrate_summary_archive_trash">%1$d archived · %2$d in Trash</string>
+    <string name="migrate_summary_warnings">%1$d items without a metadata sidecar · %2$d unpaired sidecars</string>
+    <string name="migrate_summary_unreadable">Could not read: %1$s</string>
+    <string name="migrate_summary_space">Free space %1$s · working window about %2$s · largest file %3$s</string>
+    <string name="migrate_summary_space_low">Free space is tight. The import still works with a smaller window, but one very large file must fit on its own. Freeing space first is safer.</string>
+    <string name="migrate_summary_target">Imports into the active drive, under Google Photos/Photos from YYYY. Switch drives first if this is the wrong one.</string>
+    <string name="migrate_step_options">Options</string>
+    <string name="migrate_option_albums">Albums as folders</string>
+    <string name="migrate_option_albums_sub">Each album gets server-side copies. No photo is uploaded twice, but each copy is one more message in the channel. Off keeps year folders only.</string>
+    <string name="migrate_option_favorites">Keep favorites</string>
+    <string name="migrate_option_favorites_sub">Favorited photos arrive favorited.</string>
+    <string name="migrate_option_description_geo">Keep descriptions and locations</string>
+    <string name="migrate_option_description_geo_sub">Stored with the photo. On an unencrypted drive, anyone with channel access can read them.</string>
+    <string name="migrate_option_people">Keep people names</string>
+    <string name="migrate_option_people_sub">Off by default: names in a photo caption are visible to anyone with channel access on an unencrypted drive.</string>
+    <string name="migrate_option_trash">Import Trash as trashed</string>
+    <string name="migrate_option_trash_sub">Off skips the Trash folder. Archive always imports as archived.</string>
+    <string name="migrate_option_wifi">Wi-Fi only</string>
+    <string name="migrate_option_charging">Only while charging</string>
+    <string name="migrate_option_skip_videos">Skip videos</string>
+    <string name="migrate_start">Start migration</string>
+    <string name="migrate_back">Back</string>
+    <string name="migrate_next">Continue</string>
+    <string name="migrate_step_progress">Migrating</string>
+    <string name="migrate_progress_counts">%1$d of %2$d done · %3$d duplicates skipped · %4$d album copies · %5$d failed</string>
+    <string name="migrate_progress_speed">Uploading at %1$s · about %2$s left</string>
+    <string name="migrate_progress_waiting">Waiting. Keep the phone plugged in and on Wi-Fi; this resumes by itself.</string>
+    <string name="migrate_pause">Pause</string>
+    <string name="migrate_resume">Resume</string>
+    <string name="migrate_cancel">Cancel migration</string>
+    <string name="migrate_cancel_confirm">Cancel the migration? Photos already uploaded stay in the drive. The rest are not imported.</string>
+    <string name="migrate_open_transfers">Open transfers</string>
+    <string name="migrate_report_title">Migration report</string>
+    <string name="migrate_report_uploaded">%1$d uploaded (%2$s)</string>
+    <string name="migrate_report_duplicates">%1$d duplicates skipped (%2$s not re-uploaded)</string>
+    <string name="migrate_report_copies">%1$d album copies made</string>
+    <string name="migrate_report_failed">%1$d failed</string>
+    <string name="migrate_report_skipped">%1$d skipped</string>
+    <string name="migrate_report_warnings">%1$d metadata warnings · %2$d descriptions shortened to fit · %3$d revived from trash</string>
+    <string name="migrate_report_safe">Everything imported. It is safe to delete the Takeout zips, and to delete the originals from Google Photos if you no longer want them there.</string>
+    <string name="migrate_report_not_safe">Do not delete the Takeout zips or the Google Photos originals yet: some items failed or are still outstanding.</string>
+    <string name="migrate_report_cancelled">This migration was cancelled. Photos already uploaded stay in the drive; the rest were not imported. Do not delete the Takeout zips.</string>
+    <string name="migrate_retry_failed">Retry failed</string>
+    <string name="migrate_dismiss">Dismiss</string>
+    <string name="migrate_done">Done</string>
+    <string name="migrate_error_generic">Something went wrong. Your photos in Google Photos are untouched; try again.</string>
+    <string name="migrate_picker_unavailable">File picking is not available here.</string>
+    <string name="migrate_active_exists">A migration is already running. Open it to pause, resume or cancel.</string>
+    <string name="migrate_open_active">Open running migration</string>
 </resources>

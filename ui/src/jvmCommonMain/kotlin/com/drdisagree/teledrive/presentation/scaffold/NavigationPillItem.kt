@@ -47,7 +47,8 @@ internal fun NavigationPillItem(
         modifier = modifier
             .clip(CircleShape)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = ITEM_PADDING, vertical = 10.dp),
+            // 14dp top/bottom around the label keeps the target at Android's 48dp floor.
+            .padding(horizontal = ITEM_PADDING, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AnimatedVisibility(

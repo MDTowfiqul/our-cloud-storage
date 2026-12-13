@@ -191,3 +191,83 @@ so git push is strongly preferred).
   BACKUP WARNING REMAINS: Towfiqul must back up signing/credentials.json
   (the password) somewhere safe — the encrypted keystore in the repo is
   useless without it, and losing it means no in-place updates ever again.
+- SIGNED BUILD DONE (2026-12-14): secret KEYSTORE_PASSWORD added and workflow
+  replaced via browser (commit acc23af). Run #4
+  https://github.com/MDTowfiqul/our-cloud-storage/actions/runs/49151505606
+  — Success, 5m19s total (job 4m58s), artifact OurCloudStorage-android-arm64
+  43.2 MB, zip sha256 f908de20dbb45e1e964d5f6a69ab9f6c4ef502c5fb17f4a1cc8a2cd6debc44ab
+  (downloaded via nightly.link proxy; digest matches GitHub exactly).
+  Runs #2/#3 (old workflow, ephemeral signing) ignored/not delivered.
+- v0.1.1 APK verified locally: ~/workspace/your_files/our-cloud-storage/
+  OurCloudStorage-v0.1.1.apk, 60,241,973 bytes, md5
+  4891c8660328ab551f9908905a2fbe8d, sha256
+  ac89c3e68269877bd6bc3c2850fa874008e99d2c9fb9af447fa87888959da78f.
+  aapt2 badging: com.our.cloudstorage, versionCode 2, versionName 0.1.1,
+  label "Our Cloud Storage", minSdk 26, target/compileSdk 37, arm64-v8a.
+  apksigner: Verifies (v2), 1 signer, CN=Our Cloud Storage, O=MDTowfiqul,
+  C=BD, RSA-4096, cert SHA-256
+  5D:4D:20:C7:F3:91:04:02:2B:D6:ED:82:02:89:C2:F9:50:11:89:3A:5A:C0:C1:9E:BA:77:7C:EF:63:9A:88:CF
+  — matches the pinned stable keystore. Future builds install over v0.1.1.
+- Delivery note: v0.1.1 will NOT install over v0.1.0 (different cert) —
+  one-time uninstall/reinstall; Telegram-side files safe, local
+  session/settings lost, re-login needed. Not phone-proven: on-device
+  launch of v0.1.1, About links tapping through, real Telegram login.
+
+### v0.2.0 — Unslop treatment + Google Photos Takeout migration (2026-12-14)
+- Scope (approved together): full Dr. Unslopovich treatment of the
+  v0.1.1 audit (14/24 Admitted, heavy by rule) plus Google Photos
+  migration v1 = in-app Takeout import. No Picker API (v2, later):
+  since 2025-03-31 the Library API cannot read a whole library, so
+  Takeout is the honest bulk route.
+- Unslop passes: (1) truth/task — Files/Gallery load errors show an
+  error with retry instead of an empty drive, onboarding Back steps
+  back instead of exiting, Home empty-state upload opens the picker,
+  dead "Pure black" toggle removed, fallback error string gains a
+  next step; (2) reachability — Gallery empty-state upload, Home
+  upload/search entries, FAB/Gallery tabs stop auto-hiding, 48dp
+  bottom-nav targets, Welcome warns about API keys, keyboard submit +
+  SMS autofill on onboarding fields, whole-row toggle cards, localized
+  "Open my drive"; (3) shared components — subtitle audit, collection
+  icon tiles dropped, section-header restyle, tabular figures, quiet
+  BackupCard when healthy; (4) About external-link affordance, version
+  secondary, tagline trimmed. Detector re-run: 668 files, 3 false
+  positives, the one real hit fixed. Follow-up note:
+  .unslop-anything/visits/2026-12-14-v0.2.0-follow-up.md. Scores after
+  treatment are estimated, not device-verified.
+- Migration design: wizard (Explain → Pick → Summary → Options →
+  Progress → Report) at Route.Migrate / Route.MigrateReport(sessionId);
+  Home card while a session is active/unfinished (renders nothing when
+  none or dismissed); Settings entry in the first group beside
+  Account/Backup/Storage. Streaming import with bounded staging window
+  (~3 GB free peak part-by-part for a 15 GB library in 2 GB parts),
+  SHA-256 dedupe, album duplicates as server-side copies in a second
+  pass, sidecar pairing (supplemental-metadata, truncated names,
+  (1)-suffix, -edited), taken-date precedence sidecar → EXIF → zip
+  entry, favorites/description/geo in caption extra under budget
+  (people off by default), resumable/idempotent sessions surviving
+  reboot, Wi-Fi/charging gate via TransferType.MIGRATION.
+- Approved defaults: target = active drive; layout
+  Google Photos/Photos from YYYY/; album copies ON; favorites ON;
+  description+geo ON; people OFF; Trash folder skipped; Archive
+  imported as archived.
+- DB v29 → v30 (MIGRATION_29_30): import_sessions / import_items /
+  import_sources tables. shared/schemas/.../30.json does not exist
+  locally (no local build in this VM; KSP schema export runs in CI) —
+  not fabricated; commit it after the first CI build if the export
+  produces it in the repo. Room builds without the committed schema
+  file; it is needed for migration tests going forward.
+- Tests added: Takeout planner/pairing/fixture, caption-extra budget,
+  metadata merge, migration gate (android/src/test/.../core/migrate/),
+  plus DB migration coverage in shared desktopTest. CI runs unit tests.
+- Cuts (explicit): date-filter UI (onlyAfterMs exists in options, no
+  picker UI yet); geo/description display in file info (Phase 2 —
+  preserved in captions now, not shown); desktop bindings for the
+  migration picker/scheduler (Android-first; desktop code compiles
+  against stubs/no-ops where applicable).
+- Honesty limits: not phone-proven — no on-device run of the wizard
+  with a real Takeout, no reboot/airplane-mode soak, unslop visual fit
+  estimated from code. Uploads are serial; a 15 GB library is hours,
+  resumable across days. "Safe to delete from Google Photos" guidance
+  only when failures = 0.
+- Version bumped: 0.2.0 / versionCode 3. Installs over v0.1.1 (same
+  pinned signing cert).

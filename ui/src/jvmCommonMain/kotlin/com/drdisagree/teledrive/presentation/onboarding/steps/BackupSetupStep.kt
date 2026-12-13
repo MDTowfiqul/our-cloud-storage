@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.backup
 import com.drdisagree.teledrive.resources.onboarding_choose_what_back_change
+import com.drdisagree.teledrive.resources.onboarding_open_my_drive
+import com.drdisagree.teledrive.resources.onboarding_syncing_drive
 import com.drdisagree.teledrive.resources.onboarding_section_behavior
 import com.drdisagree.teledrive.resources.onboarding_section_folders
 import com.drdisagree.teledrive.resources.onboarding_toggle_auto_backup
@@ -68,7 +70,11 @@ internal fun BackupSetupStep(
         }
         Spacer(Modifier.height(32.dp))
         BigButton(
-            label = if (finishing) "Syncing your drive…" else "Finish setup",
+            label = if (finishing) {
+                stringResource(Res.string.onboarding_syncing_drive)
+            } else {
+                stringResource(Res.string.onboarding_open_my_drive)
+            },
             onClick = onFinish,
             enabled = !finishing,
             loading = finishing

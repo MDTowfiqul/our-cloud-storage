@@ -8,7 +8,12 @@ import com.drdisagree.teledrive.domain.repository.CacheRepository
 import com.drdisagree.teledrive.domain.repository.ChannelRepository
 import com.drdisagree.teledrive.domain.repository.ExclusionRepository
 import com.drdisagree.teledrive.domain.repository.FileRepository
+import com.drdisagree.teledrive.core.migrate.DbMigrationGateProvider
+import com.drdisagree.teledrive.core.migrate.MigrationGateProvider
+import com.drdisagree.teledrive.core.migrate.MigrationOrchestrator
+import com.drdisagree.teledrive.core.migrate.TakeoutZipReader
 import com.drdisagree.teledrive.domain.repository.KeyBackupRepository
+import com.drdisagree.teledrive.domain.repository.MigrationRepository
 import com.drdisagree.teledrive.domain.repository.PlaybackPositionRepository
 import com.drdisagree.teledrive.domain.repository.ProxyRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -48,4 +53,9 @@ val repositoryModule = module {
     singleOf(::CacheRepositoryImpl) bind CacheRepository::class
     singleOf(::KeyBackupRepositoryImpl) bind KeyBackupRepository::class
     singleOf(::PlaybackPositionRepositoryImpl) bind PlaybackPositionRepository::class
+    singleOf(::RemoteFileCopier)
+    singleOf(::TakeoutZipReader)
+    singleOf(::MigrationOrchestrator)
+    singleOf(::DbMigrationGateProvider) bind MigrationGateProvider::class
+    singleOf(::MigrationRepositoryImpl) bind MigrationRepository::class
 }

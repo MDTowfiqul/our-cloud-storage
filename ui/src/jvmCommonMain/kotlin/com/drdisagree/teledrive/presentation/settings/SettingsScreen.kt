@@ -27,6 +27,7 @@ import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
 import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarTitle
 import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
 import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
+import com.drdisagree.teledrive.presentation.migrate.MigrationSettingsRow
 import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarInset
 import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
 import com.drdisagree.teledrive.presentation.settings.components.SectionRow
@@ -39,7 +40,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun SettingsScreen(
     onBack: (() -> Unit)?,
-    onOpenSection: (SettingsSectionType) -> Unit
+    onOpenSection: (SettingsSectionType) -> Unit,
+    onOpenMigration: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val lifted by rememberToolbarLift(scrollState)
@@ -89,6 +91,9 @@ fun SettingsScreen(
                         SettingsGroup {
                             group.forEach { section ->
                                 add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+                            }
+                            if (index == 0) {
+                                add { MigrationSettingsRow(onOpen = onOpenMigration) }
                             }
                         }
                     }
