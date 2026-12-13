@@ -1,0 +1,19 @@
+*.iml
+.gradle
+/local.properties
+.idea/
+.DS_Store
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin
+
+# Generated binary assets (see tools/generate_assets.py and CI workflow)
+*.webp
+*.png
+*.ttf
+.gradle-home/
+local.properties
+build*.log

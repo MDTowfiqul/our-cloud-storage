@@ -1,0 +1,18 @@
+Our Cloud Storage
+Copyright (C) 2026 MD Towfiqul Islam
+
+This product is a personal fork of TeleDrive by Mahmud0808
+(https://github.com/Mahmud0808/TeleDrive), used under the Apache License,
+Version 2.0. The upstream LICENSE file is kept unchanged in this repository,
+and upstream documentation is preserved as README.upstream.md.
+
+UI inspiration: Awd TeleDrive (putuwahyu29/awd-teledrive-android, MIT) and
+the Telistore app's black/white monochrome design. No code or assets were
+copied from Telistore; the app icon is original artwork.
+
+Plus Jakarta Sans font: Copyright 2020 The Plus Jakarta Sans Project Authors
+(https://github.com/tokotype/PlusJakartaSans), SIL Open Font License 1.1.
+
+Telegram is a trademark of Telegram Messenger Inc. This app is not affiliated
+with Telegram. Files are stored in the user's own Telegram account using the
+user's own Telegram API credentials.
