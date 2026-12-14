@@ -315,3 +315,12 @@ so git push is strongly preferred).
   (4 unvirtualized-list incl. 9-row hub = fine, 3 status-dot pre-existing,
   2 oops-error strings that do state next step). Strings XML valid, no
   duplicates. Not compiled (no local Gradle); first CI build is the check.
+- DELIVERED 2026-12-14: source pushed 61b8dee (47 files), Actions run
+  #12 success first try (unit tests incl. ArchiveImportPlannerTest pass),
+  artifact zip sha256 4774cd08...43b5f matched GitHub digest.
+  OurCloudStorage-v0.3.0.apk 60,628,591 bytes, md5
+  f675228e4d457c97850dea4fdbd5bd65, sha256
+  0c291045c06a9df631e423805111aa1aec4eae8cdd571320148458e5bd1c8442,
+  badging com.our.cloudstorage 0.3.0/4 arm64 minSdk26 targetSdk37,
+  apksigner v2 cert 5d4d20c7...639a88cf (pinned; installs over v0.2.0).
+  Not phone-proven: theme look, HUD animation, real provider exports.
