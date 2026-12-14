@@ -30,7 +30,17 @@ internal fun SearchFilterChip(
         { Icon(vector, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
     }
     if (backdrop == null) {
-        FilterChip(selected = selected, onClick = onClick, label = { Text(label) }, leadingIcon = icon)
+        FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = { Text(label) },
+            leadingIcon = icon,
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
+            )
+        )
         return
     }
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
@@ -48,7 +58,7 @@ internal fun SearchFilterChip(
             modifier = Modifier.liquidGlass(
                 backdrop,
                 if (selected) {
-                    GlassStyles.indicator(MaterialTheme.colorScheme.secondaryContainer)
+                    GlassStyles.indicator(MaterialTheme.colorScheme.primary)
                 } else {
                     GlassStyles.toolbarButton()
                 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.drdisagree.teledrive.domain.model.migration.ImportProvider
 import com.drdisagree.teledrive.domain.model.migration.ImportSessionStatus
 import com.drdisagree.teledrive.presentation.common.Formatters
 import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
@@ -107,27 +108,65 @@ import com.drdisagree.teledrive.resources.migrate_summary_space_low
 import com.drdisagree.teledrive.resources.migrate_summary_target
 import com.drdisagree.teledrive.resources.migrate_summary_unreadable
 import com.drdisagree.teledrive.resources.migrate_summary_warnings
+import com.drdisagree.teledrive.resources.migrate_provider_cancel_confirm
+import com.drdisagree.teledrive.resources.migrate_provider_error_generic
+import com.drdisagree.teledrive.resources.migrate_provider_explain_note
+import com.drdisagree.teledrive.resources.migrate_provider_export_subtitle
+import com.drdisagree.teledrive.resources.migrate_provider_open_export
+import com.drdisagree.teledrive.resources.migrate_provider_pick_body
+import com.drdisagree.teledrive.resources.migrate_provider_pick_title
+import com.drdisagree.teledrive.resources.migrate_provider_progress_counts
+import com.drdisagree.teledrive.resources.migrate_provider_report_cancelled
+import com.drdisagree.teledrive.resources.migrate_provider_report_copies
+import com.drdisagree.teledrive.resources.migrate_provider_report_not_safe
+import com.drdisagree.teledrive.resources.migrate_provider_report_safe
+import com.drdisagree.teledrive.resources.migrate_provider_report_warnings
+import com.drdisagree.teledrive.resources.migrate_provider_summary_duplicates
+import com.drdisagree.teledrive.resources.migrate_provider_summary_files
+import com.drdisagree.teledrive.resources.migrate_provider_summary_ignored
+import com.drdisagree.teledrive.resources.migrate_provider_summary_target
+import com.drdisagree.teledrive.resources.migrate_provider_title
 import com.drdisagree.teledrive.resources.migrate_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Google Photos Takeout migration wizard. Entry points (Home card, Settings row) and
- * the nav-graph entries are wired by the integrator; see MigrationHomeCard and
- * MigrationSettingsRow in this package.
+ * Migration wizard for one provider. Google Photos runs the Takeout flow with
+ * sidecar metadata; every other provider runs export instructions plus the
+ * generic ZIP/folder import. Pick, progress and report steps are shared, with
+ * provider-aware wording. Entry points are the hub (MigrateHubScreen), the Home
+ * card and the Settings row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MigrateScreen(
     onBack: () -> Unit,
     onOpenTransfers: () -> Unit = {},
+    provider: ImportProvider = ImportProvider.GOOGLE_PHOTOS,
     viewModel: MigrateViewModel = koinViewModel()
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(provider) { viewModel.setProvider(provider) }
+    val rawState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Until the effect lands, show the requested provider rather than flashing
+    // the Google Photos wizard; an opened session carries its own provider.
+    val state = if (rawState.session == null && rawState.report == null) {
+        rawState.copy(provider = provider)
+    } else {
+        rawState
+    }
+    val providerName = stringResource(state.provider.ui().nameRes)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.migrate_title)) },
+                title = {
+                    Text(
+                        if (state.provider.isTakeout) {
+                            stringResource(Res.string.migrate_title)
+                        } else {
+                            stringResource(Res.string.migrate_provider_title, providerName)
+                        }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -149,7 +188,14 @@ fun MigrateScreen(
         ) {
             state.error?.let {
                 Text(
-                    stringResource(Res.string.migrate_error_generic),
+                    if (state.provider.isTakeout) {
+                        stringResource(Res.string.migrate_error_generic)
+                    } else {
+                        stringResource(
+                            Res.string.migrate_provider_error_generic,
+                            providerName
+                        )
+                    },
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -184,7 +230,15 @@ private fun StepTitle(text: String) {
 @Composable
 private fun ExplainStep(state: MigrateUiState, viewModel: MigrateViewModel) {
     val urlOpener = LocalUrlOpener.current
-    StepTitle(stringResource(Res.string.migrate_step_explain))
+    val providerUi = state.provider.ui()
+    val providerName = stringResource(providerUi.nameRes)
+    StepTitle(
+        if (state.provider.isTakeout) {
+            stringResource(Res.string.migrate_step_explain)
+        } else {
+            stringResource(Res.string.migrate_provider_export_subtitle, providerName)
+        }
+    )
     state.activeSession?.let { active ->
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -198,12 +252,32 @@ private fun ExplainStep(state: MigrateUiState, viewModel: MigrateViewModel) {
             }
         }
     }
-    Text(stringResource(Res.string.migrate_explain_body))
-    OutlinedButton(
-        onClick = { urlOpener.open("https://takeout.google.com") },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(stringResource(Res.string.migrate_open_takeout))
+    val exportStepsRes = providerUi.exportStepsRes
+    if (state.provider.isTakeout || exportStepsRes == null) {
+        Text(stringResource(Res.string.migrate_explain_body))
+    } else {
+        Text(stringResource(exportStepsRes))
+        Text(
+            stringResource(
+                Res.string.migrate_provider_explain_note,
+                state.provider.rootFolderName
+            )
+        )
+    }
+    val exportUrl = providerUi.exportUrl
+    if (exportUrl != null) {
+        OutlinedButton(
+            onClick = { urlOpener.open(exportUrl) },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (state.provider.isTakeout) {
+                    stringResource(Res.string.migrate_open_takeout)
+                } else {
+                    stringResource(Res.string.migrate_provider_open_export, providerName)
+                }
+            )
+        }
     }
     Button(
         onClick = { viewModel.goTo(MigrateStep.PICK) },
@@ -216,8 +290,21 @@ private fun ExplainStep(state: MigrateUiState, viewModel: MigrateViewModel) {
 @Composable
 private fun PickStep(state: MigrateUiState, viewModel: MigrateViewModel) {
     val picker = LocalTakeoutPicker.current
-    StepTitle(stringResource(Res.string.migrate_step_pick))
-    Text(stringResource(Res.string.migrate_pick_body))
+    val providerName = stringResource(state.provider.ui().nameRes)
+    StepTitle(
+        if (state.provider.isTakeout) {
+            stringResource(Res.string.migrate_step_pick)
+        } else {
+            stringResource(Res.string.migrate_provider_pick_title, providerName)
+        }
+    )
+    Text(
+        if (state.provider.isTakeout) {
+            stringResource(Res.string.migrate_pick_body)
+        } else {
+            stringResource(Res.string.migrate_provider_pick_body, providerName)
+        }
+    )
     if (picker == null) {
         Text(stringResource(Res.string.migrate_picker_unavailable))
     } else {
@@ -286,6 +373,10 @@ private fun PickStep(state: MigrateUiState, viewModel: MigrateViewModel) {
 
 @Composable
 private fun SummaryStep(state: MigrateUiState, viewModel: MigrateViewModel) {
+    if (!state.provider.isTakeout) {
+        ArchiveSummaryStep(state, viewModel)
+        return
+    }
     val summary = state.summary
     StepTitle(stringResource(Res.string.migrate_step_summary))
     if (summary == null) {
@@ -388,6 +479,93 @@ private fun SummaryStep(state: MigrateUiState, viewModel: MigrateViewModel) {
 }
 
 @Composable
+private fun ArchiveSummaryStep(state: MigrateUiState, viewModel: MigrateViewModel) {
+    val summary = state.archiveSummary
+    StepTitle(stringResource(Res.string.migrate_step_summary))
+    if (summary == null) {
+        Text(
+            stringResource(
+                Res.string.migrate_provider_error_generic,
+                stringResource(state.provider.ui().nameRes)
+            )
+        )
+        return
+    }
+    Text(summary.sourceNames.joinToString("\n"))
+    Text(
+        stringResource(
+            Res.string.migrate_provider_summary_files,
+            summary.fileCount,
+            summary.folderCount,
+            Formatters.bytes(summary.totalBytes)
+        )
+    )
+    Text(
+        stringResource(
+            Res.string.migrate_provider_summary_duplicates,
+            summary.estimatedDuplicates
+        )
+    )
+    Text(
+        stringResource(
+            Res.string.migrate_summary_in_drive,
+            summary.estimatedAlreadyInDrive
+        )
+    )
+    if (summary.ignoredEntries > 0 || summary.nestedArchives > 0) {
+        Text(
+            stringResource(
+                Res.string.migrate_provider_summary_ignored,
+                summary.ignoredEntries,
+                summary.nestedArchives
+            )
+        )
+    }
+    if (summary.unreadableSources.isNotEmpty()) {
+        Text(
+            stringResource(
+                Res.string.migrate_summary_unreadable,
+                summary.unreadableSources.joinToString(", ")
+            ),
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+    Text(
+        stringResource(
+            Res.string.migrate_summary_space,
+            Formatters.bytes(summary.freeBytes),
+            Formatters.bytes(summary.stagingWindowBytes),
+            Formatters.bytes(summary.largestFileBytes)
+        )
+    )
+    if (!summary.fitsOnDevice) {
+        Text(
+            stringResource(Res.string.migrate_summary_space_low),
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+    Text(
+        stringResource(
+            Res.string.migrate_provider_summary_target,
+            state.provider.rootFolderName
+        )
+    )
+    Button(
+        onClick = { viewModel.goTo(MigrateStep.OPTIONS) },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = summary.fileCount > 0
+    ) {
+        Text(stringResource(Res.string.migrate_next))
+    }
+    OutlinedButton(
+        onClick = { viewModel.goTo(MigrateStep.PICK) },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(Res.string.migrate_back))
+    }
+}
+
+@Composable
 private fun OptionRow(
     title: String,
     subtitle: String?,
@@ -410,9 +588,8 @@ private fun OptionRow(
 }
 
 @Composable
-private fun OptionsStep(state: MigrateUiState, viewModel: MigrateViewModel) {
+private fun TakeoutOptionRows(state: MigrateUiState, viewModel: MigrateViewModel) {
     val options = state.options
-    StepTitle(stringResource(Res.string.migrate_step_options))
     OptionRow(
         title = stringResource(Res.string.migrate_option_albums),
         subtitle = stringResource(Res.string.migrate_option_albums_sub),
@@ -438,6 +615,15 @@ private fun OptionsStep(state: MigrateUiState, viewModel: MigrateViewModel) {
         subtitle = stringResource(Res.string.migrate_option_trash_sub),
         checked = options.includeTrash
     ) { viewModel.updateOptions { it.copy(includeTrash = !it.includeTrash) } }
+}
+
+@Composable
+private fun OptionsStep(state: MigrateUiState, viewModel: MigrateViewModel) {
+    val options = state.options
+    StepTitle(stringResource(Res.string.migrate_step_options))
+    if (state.provider.isTakeout) {
+        TakeoutOptionRows(state, viewModel)
+    }
     OptionRow(
         title = stringResource(Res.string.migrate_option_wifi),
         subtitle = null,
@@ -485,7 +671,11 @@ private fun ProgressStep(
         )
         Text(
             stringResource(
-                Res.string.migrate_progress_counts,
+                if (state.provider.isTakeout) {
+                    Res.string.migrate_progress_counts
+                } else {
+                    Res.string.migrate_provider_progress_counts
+                },
                 counts.settled,
                 counts.total,
                 counts.duplicates,
@@ -539,7 +729,17 @@ private fun ProgressStep(
     if (confirmCancel) {
         AlertDialog(
             onDismissRequest = { confirmCancel = false },
-            text = { Text(stringResource(Res.string.migrate_cancel_confirm)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (state.provider.isTakeout) {
+                            Res.string.migrate_cancel_confirm
+                        } else {
+                            Res.string.migrate_provider_cancel_confirm
+                        }
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -583,27 +783,70 @@ private fun ReportStep(
                 Formatters.bytes(counts.duplicateBytes)
             )
         )
-        Text(stringResource(Res.string.migrate_report_copies, counts.copied))
-        Text(stringResource(Res.string.migrate_report_failed, counts.failed))
-        Text(stringResource(Res.string.migrate_report_skipped, counts.skipped))
         Text(
             stringResource(
-                Res.string.migrate_report_warnings,
-                counts.warnings,
-                counts.truncatedMetadata,
-                counts.revivedFromTrash
+                if (state.provider.isTakeout) {
+                    Res.string.migrate_report_copies
+                } else {
+                    Res.string.migrate_provider_report_copies
+                },
+                counts.copied
             )
         )
+        Text(stringResource(Res.string.migrate_report_failed, counts.failed))
+        Text(stringResource(Res.string.migrate_report_skipped, counts.skipped))
+        if (state.provider.isTakeout) {
+            Text(
+                stringResource(
+                    Res.string.migrate_report_warnings,
+                    counts.warnings,
+                    counts.truncatedMetadata,
+                    counts.revivedFromTrash
+                )
+            )
+        } else {
+            Text(
+                stringResource(
+                    Res.string.migrate_provider_report_warnings,
+                    counts.warnings,
+                    counts.revivedFromTrash
+                )
+            )
+        }
     }
     val status = report?.session?.status ?: state.session?.status
+    val providerName = stringResource(state.provider.ui().nameRes)
     when {
-        status == ImportSessionStatus.CANCELLED ->
-            Text(stringResource(Res.string.migrate_report_cancelled))
+        status == ImportSessionStatus.CANCELLED -> Text(
+            if (state.provider.isTakeout) {
+                stringResource(Res.string.migrate_report_cancelled)
+            } else {
+                stringResource(Res.string.migrate_provider_report_cancelled)
+            }
+        )
 
         status == ImportSessionStatus.COMPLETED && counts?.safeToDeleteSource == true ->
-            Text(stringResource(Res.string.migrate_report_safe))
+            Text(
+                if (state.provider.isTakeout) {
+                    stringResource(Res.string.migrate_report_safe)
+                } else {
+                    stringResource(
+                        Res.string.migrate_provider_report_safe,
+                        providerName
+                    )
+                }
+            )
 
-        else -> Text(stringResource(Res.string.migrate_report_not_safe))
+        else -> Text(
+            if (state.provider.isTakeout) {
+                stringResource(Res.string.migrate_report_not_safe)
+            } else {
+                stringResource(
+                    Res.string.migrate_provider_report_not_safe,
+                    providerName
+                )
+            }
+        )
     }
     report?.failures?.takeIf { it.isNotEmpty() }?.let { failures ->
         Spacer(Modifier.height(4.dp))

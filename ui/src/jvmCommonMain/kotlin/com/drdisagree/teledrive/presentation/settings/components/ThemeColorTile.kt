@@ -1,12 +1,13 @@
 package com.drdisagree.teledrive.presentation.settings.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,14 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/**
+ * One theme preview card: a miniature of the app in that theme — surface,
+ * grouped-list container, primary button and the three accent colors — drawn
+ * from the theme's real [scheme], with a ring and check when selected.
+ */
 @Composable
 internal fun ThemeColorTile(
     scheme: ColorScheme,
@@ -41,7 +44,7 @@ internal fun ThemeColorTile(
 ) {
     Column(
         modifier = Modifier
-            .width(76.dp)
+            .width(92.dp)
             .clip(RoundedCornerShape(16.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -49,33 +52,57 @@ internal fun ThemeColorTile(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .fillMaxWidth()
+                .height(68.dp)
                 .border(
-                    width = 2.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    shape = CircleShape
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                    shape = RoundedCornerShape(14.dp)
                 )
-                .padding(5.dp),
-            contentAlignment = Alignment.Center
+                .padding(3.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(scheme.surface)
+                .padding(8.dp)
         ) {
-            Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
-                val half = Size(size.width / 2f, size.height / 2f)
-                drawRect(scheme.primary, size = Size(size.width, half.height))
-                drawRect(scheme.secondary, topLeft = Offset(0f, half.height), size = half)
-                drawRect(scheme.tertiary, topLeft = Offset(half.width, half.height), size = half)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(12.dp).background(scheme.primary, CircleShape))
+                    Box(Modifier.size(12.dp).background(scheme.secondary, CircleShape))
+                    Box(Modifier.size(12.dp).background(scheme.tertiary, CircleShape))
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .background(scheme.surfaceContainer, RoundedCornerShape(5.dp))
+                )
+                Box(
+                    Modifier
+                        .width(38.dp)
+                        .height(12.dp)
+                        .background(scheme.primary, CircleShape)
+                )
             }
             if (selected) {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .background(scheme.primaryContainer, CircleShape),
+                        .align(Alignment.TopEnd)
+                        .size(20.dp)
+                        .background(scheme.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
-                        tint = scheme.onPrimaryContainer,
-                        modifier = Modifier.size(16.dp)
+                        tint = scheme.onPrimary,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
@@ -84,7 +111,11 @@ internal fun ThemeColorTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

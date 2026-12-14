@@ -28,6 +28,7 @@ import com.drdisagree.teledrive.domain.model.BackupState
 import com.drdisagree.teledrive.domain.model.FileCategory
 import com.drdisagree.teledrive.domain.model.TransferState
 import com.drdisagree.teledrive.domain.model.migration.ImportItemState
+import com.drdisagree.teledrive.domain.model.migration.ImportSessionKind
 import com.drdisagree.teledrive.domain.model.migration.ImportSessionStatus
 import com.drdisagree.teledrive.domain.model.migration.MigrationCounts
 import com.drdisagree.teledrive.domain.model.migration.MigrationOptions
@@ -59,9 +60,11 @@ enum class MigrationRunOutcome {
 /**
  * Drives one import session: reconcile item states against file rows, extract a
  * bounded staging window, hash and dedupe, register canonical files, enqueue
- * MIGRATION transfers, then make album copies once canonical uploads have message
- * ids. Every step is persisted, so killing the process at any point resumes by
- * reconciling, never by starting over. Re-importing the same archives dedupes by
+ * MIGRATION transfers, then make album copies (Takeout) or folder copies (generic
+ * provider archive imports, whose target folder is stored in albumName) once
+ * canonical uploads have message ids. Every step is persisted, so killing the
+ * process at any point resumes by reconciling, never by starting over.
+ * Re-importing the same archives dedupes by
  * hash against the drive and the session, so it uploads nothing twice.
  */
 class MigrationOrchestrator(
@@ -104,7 +107,7 @@ class MigrationOrchestrator(
             try {
                 reconcile(session, options)
                 if (stillRunning(sessionId)) fillWindow(session, options)
-                if (stillRunning(sessionId)) albumCopyPass(session, options)
+                if (stillRunning(sessionId)) copyPass(session, options)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 SafeLog.w(TAG, "Migration pass failed for session $sessionId", e)
@@ -240,9 +243,28 @@ class MigrationOrchestrator(
         )
         for (item in awaiting) {
             val canonical = item.canonicalFileId?.let { fileDao.byId(it) }
-            if (canonical == null) {
-                update(
+            when {
+                canonical == null -> update(
                     item.copy(state = ImportItemState.PLANNED, canonicalFileId = null)
+                )
+
+                // The canonical upload failed for good: this copy can never be
+                // made, so fail it too instead of holding the session open.
+                // Retry replans both items.
+                canonical.messageId == null && run {
+                    val transfers = transfersByFile[canonical.id].orEmpty()
+                    transfers.any { it.state == TransferState.FAILED } &&
+                            transfers.none {
+                                it.state == TransferState.QUEUED ||
+                                        it.state == TransferState.RUNNING ||
+                                        it.state == TransferState.PAUSED
+                            }
+                } -> update(
+                    item.copy(
+                        state = ImportItemState.FAILED,
+                        error = "the original upload failed",
+                        stagedPath = null
+                    )
                 )
             }
         }
@@ -390,7 +412,11 @@ class MigrationOrchestrator(
             ?: fileDao.byContentHash(contentHash, chatId).firstOrNull()
         if (driveMatch != null) {
             staged.delete()
-            val merged = mergeMetadata(driveMatch, item, options)
+            val merged = if (session.isArchive) {
+                driveMatch
+            } else {
+                mergeMetadata(driveMatch, item, options)
+            }
             settleDuplicate(session, options, item, merged, revived = false)
             return
         }
@@ -399,11 +425,46 @@ class MigrationOrchestrator(
             staged.delete()
             fileDao.restoreFromTrash(listOf(trashedMatch.id))
             val revived = fileDao.byId(trashedMatch.id) ?: trashedMatch
-            val merged = mergeMetadata(revived, item, options)
+            val merged = if (session.isArchive) {
+                revived
+            } else {
+                mergeMetadata(revived, item, options)
+            }
             settleDuplicate(session, options, item, merged, revived = true)
             return
         }
         registerCanonical(session, options, item, staged, contentHash)
+    }
+
+    /**
+     * The folder a copy of this item belongs in, or null when no copy is needed:
+     * Takeout album occurrences copy into the album folder; archive duplicates
+     * copy into the folder the export had them in, so the same file in two
+     * folders exists in both without a second upload.
+     */
+    private fun copyTargetPath(
+        session: ImportSessionEntity,
+        options: MigrationOptions,
+        item: ImportItemEntity
+    ): String? = when {
+        session.isArchive -> archiveFolderPath(options, item)
+        item.kind == OccurrenceKind.ALBUM && options.albumCopies &&
+                item.albumName != null -> "$ROOT_FOLDER/${item.albumName}"
+
+        else -> null
+    }
+
+    /** Provider root plus the item's export-relative folder (stored in albumName). */
+    private fun archiveFolderPath(
+        options: MigrationOptions,
+        item: ImportItemEntity
+    ): String {
+        val relative = item.albumName.orEmpty()
+        return if (relative.isEmpty()) {
+            options.provider.rootFolderName
+        } else {
+            "${options.provider.rootFolderName}/$relative"
+        }
     }
 
     private suspend fun settleDuplicate(
@@ -413,11 +474,11 @@ class MigrationOrchestrator(
         canonical: FileEntity,
         revived: Boolean
     ) {
-        val albumName = item.albumName
-        if (item.kind == OccurrenceKind.ALBUM && options.albumCopies && albumName != null) {
-            val albumFolderId = resolveFolder(session, "$ROOT_FOLDER/$albumName")
+        val targetPath = copyTargetPath(session, options, item)
+        if (targetPath != null) {
+            val targetFolderId = resolveFolder(session, targetPath)
             val alreadyThere = item.contentHash?.let { hash ->
-                fileDao.byHashInFolder(hash, albumFolderId)
+                fileDao.byHashInFolder(hash, targetFolderId)
             }
             if (alreadyThere != null) {
                 update(
@@ -464,18 +525,26 @@ class MigrationOrchestrator(
             runCatching { mediaMetadataExtractor.extract(staged, mime) }.getOrNull()
         }
         val takenMs = TakenDate.resolve(
-            sidecar = item.toSidecar(),
+            sidecar = if (session.isArchive) null else item.toSidecar(),
             exifMs = mediaInfo?.capturedAt,
             entryTimeMs = item.entryTimeMs,
             now = now
         )
-        val year = Instant.ofEpochMilli(takenMs).atZone(ZoneId.systemDefault()).year
-        val yearFolderId = resolveFolder(session, "$ROOT_FOLDER/Photos from $year")
-        val name = fileDao.freeNameIn(yearFolderId, FileNameUtils.sanitize(item.fileName))
-        val metadata = CaptionExtra.fromSidecar(item.toSidecar(), options)
+        val targetFolderId = if (session.isArchive) {
+            resolveFolder(session, archiveFolderPath(options, item))
+        } else {
+            val year = Instant.ofEpochMilli(takenMs).atZone(ZoneId.systemDefault()).year
+            resolveFolder(session, "$ROOT_FOLDER/Photos from $year")
+        }
+        val name = fileDao.freeNameIn(targetFolderId, FileNameUtils.sanitize(item.fileName))
+        val metadata = if (session.isArchive) {
+            CaptionExtra.Metadata()
+        } else {
+            CaptionExtra.fromSidecar(item.toSidecar(), options)
+        }
         val entity = FileEntity(
             id = UUID.randomUUID().toString(),
-            folderId = if (item.trashed) null else yearFolderId,
+            folderId = if (item.trashed) null else targetFolderId,
             name = name,
             sizeBytes = staged.length(),
             mimeType = mime,
@@ -490,7 +559,7 @@ class MigrationOrchestrator(
             isArchived = item.archived,
             isFavorite = options.favorites && item.favorited,
             trashedAt = if (item.trashed) now else null,
-            preTrashFolderId = if (item.trashed) yearFolderId else null,
+            preTrashFolderId = if (item.trashed) targetFolderId else null,
             width = mediaInfo?.width,
             height = mediaInfo?.height,
             durationMs = mediaInfo?.durationMs,
@@ -500,7 +569,7 @@ class MigrationOrchestrator(
             manifestExtra = CaptionExtra.toText(metadata)
         )
         fileDao.upsert(entity)
-        val truncated = captionWouldReduce(session, entity, yearFolderId)
+        val truncated = captionWouldReduce(session, entity, targetFolderId)
         update(
             item.copy(
                 state = ImportItemState.QUEUED,
@@ -546,21 +615,20 @@ class MigrationOrchestrator(
         ).reduced
     }
 
-    private suspend fun albumCopyPass(
+    private suspend fun copyPass(
         session: ImportSessionEntity,
         options: MigrationOptions
     ) {
-        if (!options.albumCopies) return
         val awaiting = importDao.itemsInStates(
             session.id, listOf(ImportItemState.AWAITING_COPY), COPY_LIMIT
         )
         for (item in awaiting) {
-            val albumName = item.albumName ?: continue
+            val targetPath = copyTargetPath(session, options, item) ?: continue
             val canonical = item.canonicalFileId?.let { fileDao.byId(it) } ?: continue
             if (canonical.messageId == null) continue
-            val albumFolderId = resolveFolder(session, "$ROOT_FOLDER/$albumName")
+            val targetFolderId = resolveFolder(session, targetPath)
             val alreadyThere = item.contentHash?.let { hash ->
-                fileDao.byHashInFolder(hash, albumFolderId)
+                fileDao.byHashInFolder(hash, targetFolderId)
             }
             if (alreadyThere != null) {
                 update(
@@ -572,7 +640,7 @@ class MigrationOrchestrator(
                 )
                 continue
             }
-            when (val result = remoteFileCopier.copy(canonical, albumFolderId, item.fileName)) {
+            when (val result = remoteFileCopier.copy(canonical, targetFolderId, item.fileName)) {
                 is AppResult.Success -> update(
                     item.copy(
                         state = ImportItemState.COPIED,
@@ -591,7 +659,7 @@ class MigrationOrchestrator(
                                 ImportItemState.AWAITING_COPY
                             },
                             attempts = attempts,
-                            error = "album copy failed: ${result.error}"
+                            error = "copy failed: ${result.error}"
                         )
                     )
                 }
@@ -635,6 +703,9 @@ class MigrationOrchestrator(
         publishScheduler.kick()
         return folderId
     }
+
+    private val ImportSessionEntity.isArchive: Boolean
+        get() = kind == ImportSessionKind.ARCHIVE
 
     private suspend fun update(item: ImportItemEntity) {
         importDao.updateItem(item.copy(updatedAt = System.currentTimeMillis()))

@@ -1225,4 +1225,96 @@ A 15 GB library is about eight 2 GB parts. You do not need space for the whole l
     <string name="migrate_picker_unavailable">File picking is not available here.</string>
     <string name="migrate_active_exists">A migration is already running. Open it to pause, resume or cancel.</string>
     <string name="migrate_open_active">Open running migration</string>
+    <!-- v0.3.0 themes (part 2): color theme picker -->
+    <string name="settings_color_theme">Color theme</string>
+    <string name="theme_color_monochrome">Monochrome</string>
+    <string name="theme_color_emerald">Emerald</string>
+    <string name="theme_color_ocean">Ocean</string>
+    <string name="theme_color_sunset">Sunset</string>
+    <string name="theme_color_violet">Violet</string>
+    <!-- v0.3.0 migration hub + generic archive import (part 1) -->
+    <string name="migrate_hub_title">Migrate from other cloud storage</string>
+    <string name="migrate_hub_subtitle">Google Photos, Drive, Dropbox and more</string>
+    <string name="migrate_hub_intro">Bring your files into this drive. There is no sign-in to the other service: you export a ZIP or folder from it, then import it here. Folder structure is kept, and anything already in this drive is skipped by content hash, never uploaded twice.</string>
+    <string name="migrate_provider_google_photos">Google Photos</string>
+    <string name="migrate_provider_google_drive">Google Drive</string>
+    <string name="migrate_provider_dropbox">Dropbox</string>
+    <string name="migrate_provider_onedrive">OneDrive</string>
+    <string name="migrate_provider_icloud">iCloud</string>
+    <string name="migrate_provider_mega">MEGA</string>
+    <string name="migrate_provider_pcloud">pCloud</string>
+    <string name="migrate_provider_box">Box</string>
+    <string name="migrate_provider_other">Other cloud or ZIP file</string>
+    <string name="migrate_provider_photos_subtitle">Google Takeout export · albums, dates and favorites kept</string>
+    <string name="migrate_provider_export_subtitle">Export from %1$s, then import here</string>
+    <string name="migrate_provider_title">Migrate from %1$s</string>
+    <string name="migrate_provider_open_export">Open %1$s</string>
+    <string name="migrate_provider_explain_note">Files land under %1$s in this drive, keeping their folders. Duplicates are proven by content hash and never uploaded twice; the same file in two folders is copied server-side into both. You can pause and resume across days, and nothing already imported is uploaded again.</string>
+    <string name="migrate_provider_pick_title">Pick your %1$s export</string>
+    <string name="migrate_provider_pick_body">Pick one or more ZIP files exported from %1$s, or a folder holding the ZIPs or the already-extracted files. Access is kept across restarts so the import can resume.</string>
+    <string name="migrate_provider_summary_files">%1$d files · %2$d folders · %3$s</string>
+    <string name="migrate_provider_summary_duplicates">About %1$d duplicates in the export (estimate; proven by hashing during import, never re-uploaded)</string>
+    <string name="migrate_provider_summary_ignored">%1$d system files ignored · %2$d ZIPs inside the export import as files, not unpacked</string>
+    <string name="migrate_provider_summary_target">Imports into the active drive, under %1$s, keeping its folder structure. Empty folders are not recreated. Switch drives first if this is the wrong one.</string>
+    <string name="migrate_provider_progress_counts">%1$d of %2$d done · %3$d duplicates skipped · %4$d folder copies · %5$d failed</string>
+    <string name="migrate_provider_cancel_confirm">Cancel the migration? Files already uploaded stay in the drive. The rest are not imported.</string>
+    <string name="migrate_provider_report_copies">%1$d folder copies made</string>
+    <string name="migrate_provider_report_warnings">%1$d warnings · %2$d revived from trash</string>
+    <string name="migrate_provider_report_safe">Everything imported. It is safe to delete the exported ZIPs, and to delete the originals from %1$s if you no longer want them there.</string>
+    <string name="migrate_provider_report_not_safe">Do not delete the exported ZIPs or the %1$s originals yet: some items failed or are still outstanding.</string>
+    <string name="migrate_provider_report_cancelled">This migration was cancelled. Files already uploaded stay in the drive; the rest were not imported. Do not delete the exported ZIPs.</string>
+    <string name="migrate_provider_error_generic">Something went wrong. Your files in %1$s are untouched; try again.</string>
+    <string name="migrate_home_card_provider_title">%1$s migration</string>
+    <string name="migrate_export_google_drive_steps">Google does not let apps read your whole Drive, so the way out is an export:
+
+1. Open takeout.google.com and deselect everything.
+2. Tick only Drive, choose .zip with a 2 GB archive size, delivered by download link.
+3. Download one part at a time, import it here, then delete the zip and fetch the next part.
+
+Google Docs, Sheets and Slides arrive as Office files (docx, xlsx, pptx), which is what Takeout exports. For just a few folders, drive.google.com can download them as ZIPs instead: select the folders, then Download.</string>
+    <string name="migrate_export_dropbox_steps">Dropbox does not let apps read your whole account here, so the way out is a download:
+
+1. Open dropbox.com and sign in.
+2. Select a folder, then Download. Dropbox gives you a ZIP of that folder.
+3. Import the ZIP here. For a large account, do one top-level folder at a time.
+
+If the Dropbox desktop app already syncs your files to a computer, you can also copy that folder to this phone and pick the folder instead of a ZIP.</string>
+    <string name="migrate_export_onedrive_steps">OneDrive does not let apps read your whole account here, so the way out is a download:
+
+1. Open onedrive.live.com and sign in.
+2. Select folders, then Download. OneDrive gives you a ZIP.
+3. Import the ZIP here. For a large account, do one top-level folder at a time.
+
+If OneDrive already syncs to a computer, you can also copy that folder to this phone and pick the folder instead of a ZIP.</string>
+    <string name="migrate_export_icloud_steps">Apple does not let apps read your iCloud Drive, so the way out is a data copy:
+
+1. Open privacy.apple.com and sign in.
+2. Choose "Request a copy of your data" and tick iCloud Drive.
+3. When Apple emails that it is ready, download the ZIP parts and import them here, one part at a time.
+
+For just a few files, icloud.com/iclouddrive can download them directly; put them in a folder or ZIP and pick that here.</string>
+    <string name="migrate_export_mega_steps">MEGA does not let apps read your whole account here, so the way out is a download:
+
+1. Open mega.nz and sign in.
+2. Right-click a folder, then Download, then "Download as ZIP".
+3. Import the ZIP here. For a large account, do one top-level folder at a time; very large folders download more reliably with the MEGAsync desktop app, whose synced folder you can copy to this phone and pick instead.</string>
+    <string name="migrate_export_pcloud_steps">pCloud does not let apps read your whole account here, so the way out is a download:
+
+1. Open my.pcloud.com and sign in.
+2. Select a folder, then Download. pCloud gives you a ZIP of that folder.
+3. Import the ZIP here. For a large account, do one top-level folder at a time.
+
+If the pCloud desktop app already syncs your files to a computer, you can also copy that folder to this phone and pick the folder instead of a ZIP.</string>
+    <string name="migrate_export_box_steps">Box does not let apps read your whole account here, so the way out is a download:
+
+1. Open app.box.com and sign in.
+2. Select a folder, then Download. Box gives you a ZIP of that folder; large folders arrive as a download link by email.
+3. Import the ZIP here. For a large account, do one top-level folder at a time.</string>
+    <string name="migrate_export_other_steps">Any ZIP file or folder can be imported, from any cloud storage or computer:
+
+1. Export or download your files as a ZIP, or copy the folder to this phone.
+2. Pick the ZIPs or the folder here.
+3. Folder structure is kept under Imported files, and duplicates are skipped by content hash.
+
+ZIPs inside a ZIP import as files; unpack those first if you want their contents imported.</string>
 </resources>

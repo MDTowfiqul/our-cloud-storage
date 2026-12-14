@@ -287,3 +287,31 @@ so git push is strongly preferred).
   arm64-v8a, minSdk 26 targetSdk 37; apksigner v2 CN=Our Cloud
   Storage cert SHA-256 5d4d20c7...639a88cf (pinned; installs over
   v0.1.1). Still not phone-proven: real Takeout import, login, UI feel.
+
+## v0.3.0 (2026-12-14, build confirmed by Towfiqul)
+- Migration hub: Settings row redesigned like other sections (icon tile,
+  "Migrate from other cloud storage", subtitle, chevron) → MigrateHubScreen
+  with providers Google Photos (existing Takeout wizard unchanged), Google
+  Drive, Dropbox, OneDrive, iCloud, MEGA, pCloud, Box, Other ZIP/folder.
+  Generic providers: honest export instructions + open-export-page button +
+  generic ZIP/folder import (ArchiveImportPlanner: structure preserved under
+  provider root, wrapper stripping, junk ignored, nested ZIPs as files,
+  hash dedupe + server-side folder copies, resumable sessions, no Room
+  schema change). Home card redesigned/always visible as hub invitation.
+  Tests: ArchiveImportPlannerTest (13).
+- Themes: 5 complete M3 schemes (Monochrome default/existing users,
+  Emerald #069A51, Ocean, Sunset, Violet), Appearance picker with preview
+  cards, persisted via existing THEME_COLOR preference, light/dark/system
+  respected. Emerald: Towfiqul chose readability — light primary darkened
+  #069A51 -> #057A40 (white onPrimary 5.43:1); dark keeps #069A51 primary
+  (5.75:1 on black) with near-black onPrimary #0B1510 (5.09:1 vs white
+  3.65:1). Picker swatch derives from light primary, so it shows #057A40.
+  Color-role redesign pass
+  on cards/chips/rows/empty states.
+- Tab bar HUD: floating rounded bar, spring sliding segment + indicator
+  line, icon+label every tab, theme-role colors (dark bar in light themes
+  via inverseSurface), BottomBarHeight 88→96dp, rail unchanged.
+- Version 0.3.0 / versionCode 4. Unslop detector: 1028 files, 9 findings
+  (4 unvirtualized-list incl. 9-row hub = fine, 3 status-dot pre-existing,
+  2 oops-error strings that do state next step). Strings XML valid, no
+  duplicates. Not compiled (no local Gradle); first CI build is the check.

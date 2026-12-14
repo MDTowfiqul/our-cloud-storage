@@ -82,8 +82,17 @@ sealed interface Route {
     @Serializable
     data object Proxy : Route
 
+    /** Provider list: Google Photos plus the generic export-then-import providers. */
+    @Serializable
+    data object MigrateHub : Route
+
+    /** Google Photos Takeout wizard (kept as its own route for existing links). */
     @Serializable
     data object Migrate : Route
+
+    /** Generic provider wizard; [providerId] is an ImportProvider id. */
+    @Serializable
+    data class MigrateProvider(val providerId: String) : Route
 
     @Serializable
     data class MigrateReport(val sessionId: String) : Route

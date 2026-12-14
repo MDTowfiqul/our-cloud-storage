@@ -10,7 +10,7 @@ data class AppUiState(
     val onboardingComplete: Boolean = false,
     val theme: AppTheme = AppTheme.SYSTEM,
     val language: AppLanguage = AppLanguage.SYSTEM,
-    val themeColor: ThemeColor? = null,
+    val themeColor: ThemeColor? = ThemeColor.MONOCHROME,
     val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
     val pureBlack: Boolean = false,
     val liquidGlass: Boolean = false,

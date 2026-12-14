@@ -12,7 +12,10 @@ data class MigrationSession(
     val completedAt: Long?,
     val dismissed: Boolean,
     val lastError: String? = null
-)
+) {
+    val provider: ImportProvider
+        get() = options.provider
+}
 
 /** Live counts by item state; the progress and report screens read only this. */
 data class MigrationCounts(

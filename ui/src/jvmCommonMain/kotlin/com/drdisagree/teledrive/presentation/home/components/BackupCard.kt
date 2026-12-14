@@ -123,7 +123,7 @@ internal fun BackupCard(
                     Icons.Filled.CloudDone
                 },
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(Modifier.width(12.dp))
@@ -163,7 +163,8 @@ internal fun BackupCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         shape = MaterialTheme.shapes.extraLarge
     ) {
@@ -183,7 +184,7 @@ internal fun BackupCard(
         }
         val alert = transfersFailedOnly || (idle && state.failedCount > 0)
         val accent = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        val surface = MaterialTheme.colorScheme.surfaceContainer
+        val surface = MaterialTheme.colorScheme.secondaryContainer
         val tint = MaterialTheme.colorScheme.primary
         Column(
             modifier = Modifier
@@ -264,7 +265,7 @@ internal fun BackupCard(
                             else -> stringResource(Res.string.app_backed_up)
                         },
                         style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     val session = state.activeBackup
                     Text(

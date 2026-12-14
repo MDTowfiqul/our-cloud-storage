@@ -37,7 +37,8 @@ internal fun StorageCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         shape = MaterialTheme.shapes.extraLarge
     ) {
@@ -52,7 +53,7 @@ internal fun StorageCard(
                 Text(
                     text = Formatters.bytes(totalBytes),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
                     text = pluralStringResource(Res.plurals.file_count, totalFiles, totalFiles),

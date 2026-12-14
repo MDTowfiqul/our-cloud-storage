@@ -39,7 +39,14 @@ data class PlannedItem(
     val archived: Boolean,
     val trashed: Boolean,
     val sidecar: TakeoutSidecar?,
-    val warning: String?
+    val warning: String?,
+    /**
+     * Generic archive imports only: folder path relative to the provider root
+     * folder, "" for the root itself. Null for Takeout items, whose folder comes
+     * from the taken year / album instead. Persisted in import_items.albumName
+     * for archive sessions, so no schema change was needed.
+     */
+    val targetDirectory: String? = null
 ) {
     val isVideo: Boolean
         get() = TakeoutPlanner.isVideoName(fileName)

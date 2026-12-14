@@ -1,8 +1,8 @@
 # Our Cloud Storage
 
 Towfiqul's personal cloud drive: files, photos, books and backups stored in
-private Telegram channels on his own account, with a black/white monochrome
-UI (Plus Jakarta Sans).
+private Telegram channels on his own account, with a choice of color themes
+(Plus Jakarta Sans).
 
 - Package: `com.our.cloudstorage`
 - Engine: fork of [Mahmud0808/TeleDrive](https://github.com/Mahmud0808/TeleDrive)
@@ -31,6 +31,20 @@ empty-state upload opens the picker; Gallery empty state can upload;
 48dp bottom-nav targets; dead "Pure black" toggle removed; keyboard
 submit + SMS autofill on onboarding fields; external-link affordances in
 About; tabular figures for storage/transfer numbers.
+
+**Migrate from other cloud storage (v0.3.0):** Settings/Home open a
+migration hub — Google Photos (Takeout wizard above), Google Drive,
+Dropbox, OneDrive, iCloud, MEGA, pCloud, Box, or any ZIP/folder. No
+sign-in to those services: export a ZIP/folder from the provider, then
+import it here. Folder structure preserved under a provider folder
+(e.g. `Dropbox/`), SHA-256 dedupe (same file in two folders becomes a
+server-side copy, never re-uploaded), pause/resume, Wi-Fi/charging
+options, final report.
+
+**Themes (v0.3.0):** Settings → Appearance → Color theme —
+Monochrome (default), Emerald (brand #069A51, darkened to #057A40 in light mode for readability), Ocean, Sunset, Violet; each a
+complete light+dark Material 3 scheme with preview cards. Floating tab
+bar with sliding highlighted segment, icons + labels.
 
 Phase 2 (planned): Books reader, Courses/Lectures player, family
 Photos/People, App Backups, Vault, Tools.

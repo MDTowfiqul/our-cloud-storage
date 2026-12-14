@@ -4,12 +4,16 @@ import com.drdisagree.teledrive.core.common.AppError
 import com.drdisagree.teledrive.core.common.AppResult
 import com.drdisagree.teledrive.core.common.SafeLog
 import com.drdisagree.teledrive.core.files.StorageInspector
+import com.drdisagree.teledrive.core.migrate.ArchiveImportPlanner
+import com.drdisagree.teledrive.core.migrate.ArchivePlan
 import com.drdisagree.teledrive.core.migrate.MigrationOrchestrator
 import com.drdisagree.teledrive.core.migrate.MigrationScheduler
 import com.drdisagree.teledrive.core.migrate.StagingWindow
+import com.drdisagree.teledrive.core.migrate.PlannedItem
 import com.drdisagree.teledrive.core.migrate.TakeoutPlan
 import com.drdisagree.teledrive.core.migrate.TakeoutPlanner
 import com.drdisagree.teledrive.core.migrate.TakeoutSourceAccess
+import com.drdisagree.teledrive.core.migrate.TakeoutSourceScan
 import com.drdisagree.teledrive.core.migrate.TakeoutSourceInfo
 import com.drdisagree.teledrive.core.migrate.TakeoutSourceKind
 import com.drdisagree.teledrive.core.migrate.TakeoutZipReader
@@ -20,7 +24,10 @@ import com.drdisagree.teledrive.data.local.dao.TransferDao
 import com.drdisagree.teledrive.data.local.entity.ImportItemEntity
 import com.drdisagree.teledrive.data.local.entity.ImportSessionEntity
 import com.drdisagree.teledrive.data.local.entity.ImportSourceEntity
+import com.drdisagree.teledrive.domain.model.migration.ArchiveScanSummary
 import com.drdisagree.teledrive.domain.model.migration.ImportItemState
+import com.drdisagree.teledrive.domain.model.migration.ImportProvider
+import com.drdisagree.teledrive.domain.model.migration.ImportSessionKind
 import com.drdisagree.teledrive.domain.model.migration.ImportSessionStatus
 import com.drdisagree.teledrive.domain.model.migration.MigrationCounts
 import com.drdisagree.teledrive.domain.model.migration.MigrationFailure
@@ -63,9 +70,30 @@ class MigrationRepositoryImpl(
         val grantPersisted: Boolean
     )
 
-    private data class HeldScan(
-        val plan: TakeoutPlan,
+    /** The last scan, held until [start] turns it into a session. */
+    private sealed interface HeldScan {
         val sources: List<ScannedSource>
+        val items: List<PlannedItem>
+
+        data class Takeout(
+            val plan: TakeoutPlan,
+            override val sources: List<ScannedSource>
+        ) : HeldScan {
+            override val items: List<PlannedItem> get() = plan.items
+        }
+
+        data class Archive(
+            val plan: ArchivePlan,
+            override val sources: List<ScannedSource>
+        ) : HeldScan {
+            override val items: List<PlannedItem> get() = plan.items
+        }
+    }
+
+    private data class ScannedSources(
+        val readable: List<ScannedSource>,
+        val scans: List<TakeoutSourceScan>,
+        val unreadable: List<String>
     )
 
     @Volatile
@@ -92,49 +120,23 @@ class MigrationRepositoryImpl(
         references: List<String>,
         onProgress: (sourceName: String, entriesSeen: Int) -> Unit
     ): AppResult<TakeoutScanSummary> = withContext(Dispatchers.IO) {
-        val expanded = expandReferences(references)
-        if (expanded.isEmpty()) {
-            return@withContext AppResult.Failure(
+        val scanned = scanSources(references, readJsonBodies = true, onProgress)
+            ?: return@withContext AppResult.Failure(
                 AppError.UnsupportedOperation("No readable Takeout source was picked")
             )
-        }
-        val scans = mutableListOf<com.drdisagree.teledrive.core.migrate.TakeoutSourceScan>()
-        val readable = mutableListOf<ScannedSource>()
-        val unreadable = mutableListOf<String>()
-        expanded.forEachIndexed { index, scanned ->
-            onProgress(scanned.info.displayName, 0)
-            val scan = if (scanned.info.kind == TakeoutSourceKind.ZIP) {
-                zipReader.scanZip(scanned.info, index) { seen ->
-                    onProgress(scanned.info.displayName, seen)
-                }
-            } else {
-                val files = sourceAccess.listFolder(scanned.info.reference)
-                    .filter { !it.relativePath.endsWith(".zip", ignoreCase = true) }
-                zipReader.scanFiles(files, index)
-            }
-            if (scan == null) {
-                unreadable += scanned.info.displayName
-            } else {
-                // Re-index so plan sourceIndex matches the readable source list.
-                scans += scan.copy(sourceIndex = readable.size)
-                readable += scanned
-            }
-        }
-        if (readable.isEmpty()) {
+        if (scanned.readable.isEmpty()) {
             return@withContext AppResult.Failure(
                 AppError.UnsupportedOperation("The picked files could not be read as Takeout")
             )
         }
-        val plan = TakeoutPlanner.plan(scans)
-        heldScan = HeldScan(plan, readable)
+        val plan = TakeoutPlanner.plan(scanned.scans)
+        heldScan = HeldScan.Takeout(plan, scanned.readable)
 
-        val chatId = settingsRepository.preferences.first().storageChatId
-        val inDrive = fileDao.liveNameSizes(chatId)
-            .mapTo(HashSet()) { it.name.lowercase() to it.sizeBytes }
+        val inDrive = inDriveNameSizes()
         val free = storageInspector.availableBytes()
         AppResult.Success(
             TakeoutScanSummary(
-                sourceNames = readable.map { it.info.displayName },
+                sourceNames = scanned.readable.map { it.info.displayName },
                 photoCount = plan.photoCount,
                 videoCount = plan.videoCount,
                 totalBytes = plan.totalBytes,
@@ -151,12 +153,99 @@ class MigrationRepositoryImpl(
                 unpairedSidecars = plan.unpairedSidecars,
                 missingSidecars = plan.missingSidecars,
                 ignoredEntries = plan.ignoredEntries,
-                unreadableSources = unreadable,
+                unreadableSources = scanned.unreadable,
                 freeBytes = free,
                 stagingWindowBytes = StagingWindow.windowBytes(free),
                 largestFileBytes = plan.largestFileBytes
             )
         )
+    }
+
+    override suspend fun scanArchive(
+        provider: ImportProvider,
+        references: List<String>,
+        onProgress: (sourceName: String, entriesSeen: Int) -> Unit
+    ): AppResult<ArchiveScanSummary> = withContext(Dispatchers.IO) {
+        require(!provider.isTakeout) { "Google Photos uses scan(), not scanArchive()" }
+        val scanned = scanSources(references, readJsonBodies = false, onProgress)
+            ?: return@withContext AppResult.Failure(
+                AppError.UnsupportedOperation("No readable export source was picked")
+            )
+        if (scanned.readable.isEmpty()) {
+            return@withContext AppResult.Failure(
+                AppError.UnsupportedOperation("The picked files could not be read as an export")
+            )
+        }
+        val plan = ArchiveImportPlanner.plan(
+            sources = scanned.scans,
+            provider = provider,
+            wrapperNames = scanned.readable.mapIndexedNotNull { index, source ->
+                index.takeIf { source.info.kind == TakeoutSourceKind.ZIP }
+                    ?.let { it to source.info.displayName }
+            }.toMap()
+        )
+        heldScan = HeldScan.Archive(plan, scanned.readable)
+
+        val inDrive = inDriveNameSizes()
+        val free = storageInspector.availableBytes()
+        AppResult.Success(
+            ArchiveScanSummary(
+                provider = provider,
+                sourceNames = scanned.readable.map { it.info.displayName },
+                fileCount = plan.fileCount,
+                folderCount = plan.folderCount,
+                totalBytes = plan.totalBytes,
+                estimatedDuplicates = plan.estimatedDuplicates,
+                estimatedAlreadyInDrive = plan.items.count {
+                    (it.fileName.lowercase() to it.sizeBytes) in inDrive
+                },
+                ignoredEntries = plan.ignoredEntries,
+                nestedArchives = plan.nestedArchives,
+                unreadableSources = scanned.unreadable,
+                freeBytes = free,
+                stagingWindowBytes = StagingWindow.windowBytes(free),
+                largestFileBytes = plan.largestFileBytes
+            )
+        )
+    }
+
+    private suspend fun inDriveNameSizes(): Set<Pair<String, Long>> {
+        val chatId = settingsRepository.preferences.first().storageChatId
+        return fileDao.liveNameSizes(chatId)
+            .mapTo(HashSet()) { it.name.lowercase() to it.sizeBytes }
+    }
+
+    /** Null when nothing readable was picked at all. */
+    private fun scanSources(
+        references: List<String>,
+        readJsonBodies: Boolean,
+        onProgress: (sourceName: String, entriesSeen: Int) -> Unit
+    ): ScannedSources? {
+        val expanded = expandReferences(references)
+        if (expanded.isEmpty()) return null
+        val scans = mutableListOf<TakeoutSourceScan>()
+        val readable = mutableListOf<ScannedSource>()
+        val unreadable = mutableListOf<String>()
+        expanded.forEachIndexed { index, scanned ->
+            onProgress(scanned.info.displayName, 0)
+            val scan = if (scanned.info.kind == TakeoutSourceKind.ZIP) {
+                zipReader.scanZip(scanned.info, index, { seen ->
+                    onProgress(scanned.info.displayName, seen)
+                }, readJsonBodies = readJsonBodies)
+            } else {
+                val files = sourceAccess.listFolder(scanned.info.reference)
+                    .filter { !it.relativePath.endsWith(".zip", ignoreCase = true) }
+                zipReader.scanFiles(files, index, readJsonBodies = readJsonBodies)
+            }
+            if (scan == null) {
+                unreadable += scanned.info.displayName
+            } else {
+                // Re-index so plan sourceIndex matches the readable source list.
+                scans += scan.copy(sourceIndex = readable.size)
+                readable += scanned
+            }
+        }
+        return ScannedSources(readable, scans, unreadable)
     }
 
     /**
@@ -201,7 +290,7 @@ class MigrationRepositoryImpl(
 
     override suspend fun start(options: MigrationOptions): AppResult<String> {
         val held = heldScan ?: return AppResult.Failure(
-            AppError.UnsupportedOperation("Scan the Takeout files first")
+            AppError.UnsupportedOperation("Scan the export files first")
         )
         importDao.activeSession()?.let { active ->
             return AppResult.Failure(
@@ -213,7 +302,17 @@ class MigrationRepositoryImpl(
         val chatId = settingsRepository.preferences.first().storageChatId
             ?: return AppResult.Failure(AppError.AuthenticationRequired)
 
-        val items = held.plan.items.filter { item ->
+        // The provider frozen into the options must be the one that was scanned.
+        val scannedProvider = when (held) {
+            is HeldScan.Takeout -> ImportProvider.GOOGLE_PHOTOS
+            is HeldScan.Archive -> held.plan.provider
+        }
+        if (options.provider != scannedProvider) {
+            return AppResult.Failure(
+                AppError.UnsupportedOperation("Scan the export files first")
+            )
+        }
+        val items = held.items.filter { item ->
             when {
                 item.trashed && !options.includeTrash -> false
                 options.skipVideos && item.isVideo -> false
@@ -237,7 +336,10 @@ class MigrationRepositoryImpl(
         importDao.upsertSession(
             ImportSessionEntity(
                 id = sessionId,
-                kind = KIND_TAKEOUT,
+                kind = when (held) {
+                    is HeldScan.Takeout -> ImportSessionKind.TAKEOUT
+                    is HeldScan.Archive -> ImportSessionKind.ARCHIVE
+                },
                 status = ImportSessionStatus.RUNNING,
                 chatId = chatId,
                 optionsJson = Json.encodeToString(MigrationOptions.serializer(), options),
@@ -274,7 +376,9 @@ class MigrationRepositoryImpl(
                     sizeBytes = item.sizeBytes,
                     entryTimeMs = item.entryTimeMs,
                     kind = item.kind,
-                    albumName = item.albumName,
+                    // Archive sessions store the target folder (relative to the
+                    // provider root) in albumName; Takeout stores the album.
+                    albumName = item.targetDirectory ?: item.albumName,
                     archived = item.archived,
                     trashed = item.trashed,
                     sidecarTakenMs = item.sidecar?.photoTakenMs,
@@ -453,7 +557,6 @@ class MigrationRepositoryImpl(
 
     private companion object {
         const val TAG = "MigrationRepository"
-        const val KIND_TAKEOUT = "TAKEOUT"
         const val SQL_BATCH = 500
         const val CANCEL_LIMIT = 100_000
         const val FAILURE_LIMIT = 200

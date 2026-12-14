@@ -73,4 +73,8 @@
     <string name="notification_migration_waiting">Waiting for Wi-Fi or charging</string>
     <string name="notification_migration_complete">Google Photos migration complete</string>
     <string name="notification_migration_complete_failures">Migration finished with %1$d failures</string>
+    <!-- v0.3.0 migration hub + generic archive import (part 1) -->
+    <string name="notification_migration_title_generic">Migration in progress</string>
+    <string name="notification_migration_provider_title">Migrating from %1$s</string>
+    <string name="notification_migration_provider_complete">%1$s migration complete</string>
 </resources>

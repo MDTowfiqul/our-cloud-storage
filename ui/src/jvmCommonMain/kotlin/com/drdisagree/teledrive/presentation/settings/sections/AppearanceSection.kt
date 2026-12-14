@@ -1,5 +1,7 @@
 package com.drdisagree.teledrive.presentation.settings.sections
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.BatterySaver
@@ -9,29 +11,27 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.ViewComfy
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.drdisagree.teledrive.domain.model.AppLanguage
 import com.drdisagree.teledrive.domain.model.AppTheme
-import com.drdisagree.teledrive.domain.model.LauncherIcon
 import com.drdisagree.teledrive.domain.model.LayoutDensity
 import com.drdisagree.teledrive.domain.model.ThemeColor
-import com.drdisagree.teledrive.domain.model.ThemeStyle
 import com.drdisagree.teledrive.domain.model.ViewMode
 import com.drdisagree.teledrive.presentation.components.ChoiceDialog
 import com.drdisagree.teledrive.presentation.components.glass.liquidGlassSupported
-import com.drdisagree.teledrive.presentation.platform.LocalLauncherIconOptions
-import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
-import com.drdisagree.teledrive.presentation.settings.LauncherIconPicker
 import com.drdisagree.teledrive.presentation.settings.SettingsClickRow
 import com.drdisagree.teledrive.presentation.settings.SettingsGroup
 import com.drdisagree.teledrive.presentation.settings.SettingsSliderRow
@@ -41,11 +41,8 @@ import com.drdisagree.teledrive.presentation.settings.SettingsViewModel
 import com.drdisagree.teledrive.presentation.settings.ThemeColorPicker
 import com.drdisagree.teledrive.resources.Res
 import com.drdisagree.teledrive.resources.language_labels
-import com.drdisagree.teledrive.resources.launcher_icon_labels
-import com.drdisagree.teledrive.resources.settings_app_icon
 import com.drdisagree.teledrive.resources.settings_archived_shortcut
-import com.drdisagree.teledrive.resources.settings_color_style
-import com.drdisagree.teledrive.resources.settings_color_style_system
+import com.drdisagree.teledrive.resources.settings_color_theme
 import com.drdisagree.teledrive.resources.settings_compact_layout
 import com.drdisagree.teledrive.resources.settings_gallery_grid_columns
 import com.drdisagree.teledrive.resources.settings_gallery_grid_view
@@ -67,11 +64,14 @@ import com.drdisagree.teledrive.resources.settings_shows_archived_collection_hom
 import com.drdisagree.teledrive.resources.settings_shows_hidden_collection_home
 import com.drdisagree.teledrive.resources.settings_theme
 import com.drdisagree.teledrive.resources.settings_tighter_list_rows_without
-import com.drdisagree.teledrive.resources.theme_color_labels
+import com.drdisagree.teledrive.resources.theme_color_emerald
+import com.drdisagree.teledrive.resources.theme_color_monochrome
+import com.drdisagree.teledrive.resources.theme_color_ocean
+import com.drdisagree.teledrive.resources.theme_color_sunset
+import com.drdisagree.teledrive.resources.theme_color_violet
 import com.drdisagree.teledrive.resources.theme_dark
 import com.drdisagree.teledrive.resources.theme_labels
 import com.drdisagree.teledrive.resources.theme_light
-import com.drdisagree.teledrive.resources.theme_style_labels
 import com.drdisagree.teledrive.resources.theme_system
 import java.text.Collator
 import java.util.Locale
@@ -81,23 +81,22 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val prefs = state.preferences
-    val capabilities = LocalPlatformCapabilities.current
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    val iconOptions = LocalLauncherIconOptions.current
-    val iconLabels = LauncherIcon.entries.zip(stringArrayResource(Res.array.launcher_icon_labels)).toMap()
-    var showStyleDialog by remember { mutableStateOf(false) }
-    val colorLabels = ThemeColor.entries.zip(stringArrayResource(Res.array.theme_color_labels)).toMap()
-    val styleLabels = ThemeStyle.entries.zip(stringArrayResource(Res.array.theme_style_labels))
+    val colorLabels = mapOf(
+        ThemeColor.MONOCHROME to stringResource(Res.string.theme_color_monochrome),
+        ThemeColor.EMERALD to stringResource(Res.string.theme_color_emerald),
+        ThemeColor.OCEAN to stringResource(Res.string.theme_color_ocean),
+        ThemeColor.SUNSET to stringResource(Res.string.theme_color_sunset),
+        ThemeColor.VIOLET to stringResource(Res.string.theme_color_violet)
+    )
     val languageLabels = stringArrayResource(Res.array.language_labels)
     val languageOptions = remember(languageLabels) {
         val collator = Collator.getInstance(Locale.ROOT)
         val options = AppLanguage.entries.zip(languageLabels)
         options.take(1) + options.drop(1).sortedWith(compareBy(collator) { it.second })
     }
-    val themeColors = ThemeColor.entries.filter { it != ThemeColor.AUTO || capabilities.supportsDynamicColor }
-    val themeColor = prefs.themeColor?.takeIf { it in themeColors }
-        ?: if (capabilities.supportsDynamicColor) ThemeColor.AUTO else ThemeColor.BLUE
+    val themeColor = prefs.themeColor ?: ThemeColor.MONOCHROME
 
     if (showThemeDialog) {
         ChoiceDialog(
@@ -125,19 +124,6 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMo
         )
     }
 
-    if (showStyleDialog) {
-        ChoiceDialog(
-            title = stringResource(Res.string.settings_color_style),
-            options = styleLabels,
-            selected = prefs.themeStyle,
-            onSelect = { choice ->
-                showStyleDialog = false
-                viewModel.update { it.copy(themeStyle = choice) }
-            },
-            onDismiss = { showStyleDialog = false }
-        )
-    }
-
     SettingsGroup {
         add {
             SettingsClickRow(
@@ -148,10 +134,30 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMo
             )
         }
     }
-    // Our Cloud Storage: single monochrome icon, no variants.
-    if (false) {
+    SettingsGroup(stringResource(Res.string.settings_group_colors)) {
+        add {
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                Text(
+                    text = stringResource(Res.string.settings_color_theme),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                Text(
+                    text = colorLabels[themeColor].orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                ThemeColorPicker(
+                    labels = colorLabels,
+                    selected = themeColor,
+                    onSelect = { choice ->
+                        viewModel.update { it.copy(themeColor = choice) }
+                    }
+                )
+            }
+        }
     }
-    // Our Cloud Storage: fixed black/white monochrome scheme, no color picker.
     SettingsGroup(stringResource(Res.string.settings_group_display)) {
         add {
             SettingsClickRow(
@@ -165,9 +171,9 @@ internal fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMo
                 onClick = { showThemeDialog = true }
             )
         }
-        // No "Pure black" toggle: the fixed monochrome scheme's dark
-        // background already is pure black, so the switch could never do
-        // anything. The stored preference is left untouched.
+        // No "Pure black" toggle: every theme's dark background already is
+        // black or near-black, so the switch could never do anything. The
+        // stored preference is left untouched.
         add(visible = liquidGlassSupported) {
             SettingsSwitchRow(
                 icon = Icons.Filled.BlurOn,

@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.presentation.migrate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.drdisagree.teledrive.core.common.AppResult
+import com.drdisagree.teledrive.domain.model.migration.ImportProvider
 import com.drdisagree.teledrive.domain.model.migration.ImportSessionStatus
 import com.drdisagree.teledrive.domain.model.migration.MigrationOptions
 import com.drdisagree.teledrive.domain.repository.MigrationRepository
@@ -45,6 +46,30 @@ class MigrateViewModel(
         }
     }
 
+    /**
+     * Points the wizard at [provider]. A fresh wizard resets; an opened session
+     * keeps its own provider, which [openSession] sets from the session itself.
+     */
+    fun setProvider(provider: ImportProvider) {
+        _uiState.update { state ->
+            if (state.provider == provider || state.session != null ||
+                state.report != null
+            ) {
+                state
+            } else {
+                state.copy(
+                    provider = provider,
+                    step = MigrateStep.EXPLAIN,
+                    pickedReferences = emptyList(),
+                    summary = null,
+                    archiveSummary = null,
+                    error = null,
+                    options = state.options.copy(providerId = provider.id)
+                )
+            }
+        }
+    }
+
     fun goTo(step: MigrateStep) {
         _uiState.update { it.copy(step = step, error = null) }
     }
@@ -71,21 +96,43 @@ class MigrateViewModel(
             _uiState.update {
                 it.copy(scanning = true, error = null, scanEntriesSeen = 0)
             }
-            when (val result = migrationRepository.scan(references) { name, seen ->
+            val provider = _uiState.value.provider
+            val onProgress = { name: String, seen: Int ->
                 _uiState.update {
                     it.copy(scanSourceName = name, scanEntriesSeen = seen)
                 }
-            }) {
-                is AppResult.Success -> _uiState.update {
-                    it.copy(
-                        scanning = false,
-                        summary = result.value,
-                        step = MigrateStep.SUMMARY
-                    )
-                }
+            }
+            if (provider.isTakeout) {
+                when (val result = migrationRepository.scan(references, onProgress)) {
+                    is AppResult.Success -> _uiState.update {
+                        it.copy(
+                            scanning = false,
+                            summary = result.value,
+                            step = MigrateStep.SUMMARY
+                        )
+                    }
 
-                is AppResult.Failure -> _uiState.update {
-                    it.copy(scanning = false, error = result.error.toString())
+                    is AppResult.Failure -> _uiState.update {
+                        it.copy(scanning = false, error = result.error.toString())
+                    }
+                }
+            } else {
+                when (
+                    val result = migrationRepository.scanArchive(
+                        provider, references, onProgress
+                    )
+                ) {
+                    is AppResult.Success -> _uiState.update {
+                        it.copy(
+                            scanning = false,
+                            archiveSummary = result.value,
+                            step = MigrateStep.SUMMARY
+                        )
+                    }
+
+                    is AppResult.Failure -> _uiState.update {
+                        it.copy(scanning = false, error = result.error.toString())
+                    }
                 }
             }
         }
@@ -104,7 +151,10 @@ class MigrateViewModel(
         if (_uiState.value.starting) return
         viewModelScope.launch {
             _uiState.update { it.copy(starting = true, error = null) }
-            when (val result = migrationRepository.start(_uiState.value.options)) {
+            val options = _uiState.value.options.copy(
+                providerId = _uiState.value.provider.id
+            )
+            when (val result = migrationRepository.start(options)) {
                 is AppResult.Success -> {
                     _uiState.update {
                         it.copy(starting = false, step = MigrateStep.PROGRESS)
@@ -126,6 +176,7 @@ class MigrateViewModel(
             val status = report?.session?.status
             _uiState.update {
                 it.copy(
+                    provider = report?.session?.provider ?: it.provider,
                     report = report,
                     step = if (status != null && status.isTerminal) {
                         MigrateStep.REPORT

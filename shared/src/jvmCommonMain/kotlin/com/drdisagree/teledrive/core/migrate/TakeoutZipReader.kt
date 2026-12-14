@@ -37,21 +37,24 @@ class TakeoutZipReader(
     fun scanZip(
         info: TakeoutSourceInfo,
         sourceIndex: Int,
-        onProgress: (entriesSeen: Int) -> Unit = {}
+        onProgress: (entriesSeen: Int) -> Unit = {},
+        // Generic archive imports have no sidecars; skip reading JSON bodies.
+        readJsonBodies: Boolean = true
     ): TakeoutSourceScan? {
         val real = sourceAccess.realFile(info.reference)
         return if (real != null) {
-            scanZipFile(real, sourceIndex, onProgress)
+            scanZipFile(real, sourceIndex, onProgress, readJsonBodies)
         } else {
             val stream = sourceAccess.openStream(info.reference) ?: return null
-            stream.use { scanZipStream(it, sourceIndex, onProgress) }
+            stream.use { scanZipStream(it, sourceIndex, onProgress, readJsonBodies) }
         }
     }
 
     private fun scanZipFile(
         file: File,
         sourceIndex: Int,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        readJsonBodies: Boolean
     ): TakeoutSourceScan? = runCatching {
         ZipFile(file).use { zip ->
             val entries = mutableListOf<TakeoutEntry>()
@@ -62,7 +65,9 @@ class TakeoutZipReader(
                 val entry = enumeration.nextElement()
                 if (!entry.isDirectory) {
                     entries += entry.toTakeoutEntry(index)
-                    if (isJsonEntry(entry.name) && entry.size in 0..MAX_JSON_BYTES) {
+                    if (readJsonBodies && isJsonEntry(entry.name) &&
+                        entry.size in 0..MAX_JSON_BYTES
+                    ) {
                         zip.getInputStream(entry).use { input ->
                             jsonBodies[entry.name] = input.readBytes()
                                 .toString(Charsets.UTF_8)
@@ -79,7 +84,8 @@ class TakeoutZipReader(
     private fun scanZipStream(
         stream: InputStream,
         sourceIndex: Int,
-        onProgress: (Int) -> Unit
+        onProgress: (Int) -> Unit,
+        readJsonBodies: Boolean
     ): TakeoutSourceScan? = runCatching {
         val entries = mutableListOf<TakeoutEntry>()
         val jsonBodies = mutableMapOf<String, String>()
@@ -90,7 +96,7 @@ class TakeoutZipReader(
                 if (!entry.isDirectory) {
                     // Streamed entries may not know their size up front; count media
                     // bytes while skipping so the plan still has real totals.
-                    if (isJsonEntry(entry.name)) {
+                    if (readJsonBodies && isJsonEntry(entry.name)) {
                         val bytes = zip.readBytesCapped(MAX_JSON_BYTES)
                         jsonBodies[entry.name] = bytes.toString(Charsets.UTF_8)
                         entries += TakeoutEntry(
@@ -118,7 +124,11 @@ class TakeoutZipReader(
     }.onFailure { SafeLog.w(TAG, "Streamed zip scan failed", it) }.getOrNull()
 
     /** An extracted tree: entries are the files themselves, sidecars read in place. */
-    fun scanFiles(files: List<TakeoutFolderFile>, sourceIndex: Int): TakeoutSourceScan {
+    fun scanFiles(
+        files: List<TakeoutFolderFile>,
+        sourceIndex: Int,
+        readJsonBodies: Boolean = true
+    ): TakeoutSourceScan {
         val entries = files.mapIndexed { index, file ->
             TakeoutEntry(
                 path = file.relativePath,
@@ -128,7 +138,7 @@ class TakeoutZipReader(
             )
         }
         val jsonBodies = mutableMapOf<String, String>()
-        for (file in files) {
+        for (file in if (readJsonBodies) files else emptyList()) {
             if (isJsonEntry(file.relativePath) && file.sizeBytes in 0..MAX_JSON_BYTES) {
                 val body = runCatching {
                     sourceAccess.openStream(file.reference)?.use { input ->

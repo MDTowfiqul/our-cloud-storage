@@ -20,6 +20,8 @@ import com.drdisagree.teledrive.presentation.collection.CollectionScreen
 import com.drdisagree.teledrive.presentation.files.FilesScreen
 import com.drdisagree.teledrive.presentation.gallery.GalleryScreen
 import com.drdisagree.teledrive.presentation.home.HomeScreen
+import com.drdisagree.teledrive.domain.model.migration.ImportProvider
+import com.drdisagree.teledrive.presentation.migrate.MigrateHubScreen
 import com.drdisagree.teledrive.presentation.migrate.MigrateReportScreen
 import com.drdisagree.teledrive.presentation.migrate.MigrateScreen
 import com.drdisagree.teledrive.presentation.navigateTopLevel
@@ -128,8 +130,11 @@ fun AppNavHost(
                     },
                     onOpenSearch = { navController.navigateOnce(Route.Search()) },
                     onOpenMigration = { sessionId ->
-                        if (sessionId == null) navController.navigateOnce(Route.Migrate)
-                        else navController.navigateOnce(Route.MigrateReport(sessionId))
+                        if (sessionId == null) {
+                            navController.navigateOnce(Route.MigrateHub)
+                        } else {
+                            navController.navigateOnce(Route.MigrateReport(sessionId))
+                        }
                     }
                 )
             }
@@ -260,7 +265,7 @@ fun AppNavHost(
                     onOpenSection = { section ->
                         navController.navigateOnce(Route.SettingsSection(section.name))
                     },
-                    onOpenMigration = { navController.navigateOnce(Route.Migrate) }
+                    onOpenMigration = { navController.navigateOnce(Route.MigrateHub) }
                 )
             }
         }
@@ -288,10 +293,34 @@ fun AppNavHost(
         composable<Route.Proxy> {
             ProxyScreen(onBack = { navController.popBackStackOnce() })
         }
+        composable<Route.MigrateHub> {
+            MigrateHubScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenProvider = { provider ->
+                    if (provider.isTakeout) {
+                        navController.navigateOnce(Route.Migrate)
+                    } else {
+                        navController.navigateOnce(Route.MigrateProvider(provider.id))
+                    }
+                },
+                onOpenSession = { sessionId ->
+                    navController.navigateOnce(Route.MigrateReport(sessionId))
+                }
+            )
+        }
         composable<Route.Migrate> {
             MigrateScreen(
                 onBack = { navController.popBackStackOnce() },
                 onOpenTransfers = { navController.navigateOnce(Route.Transfers) }
+            )
+        }
+        composable<Route.MigrateProvider> { entry ->
+            MigrateScreen(
+                onBack = { navController.popBackStackOnce() },
+                onOpenTransfers = { navController.navigateOnce(Route.Transfers) },
+                provider = ImportProvider.fromId(
+                    entry.toRoute<Route.MigrateProvider>().providerId
+                )
             )
         }
         composable<Route.MigrateReport> { entry ->

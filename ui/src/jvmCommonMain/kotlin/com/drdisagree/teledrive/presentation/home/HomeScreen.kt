@@ -467,10 +467,14 @@ fun HomeScreen(
                     }
                 }
                 item(key = "migration") {
-                    MigrationHomeCard(
-                        onOpen = onOpenMigration,
-                        modifier = Modifier.animateItem().padding(horizontal = 16.dp)
-                    )
+                    Column(Modifier.animateItem()) {
+                        Spacer(Modifier.height(16.dp))
+                        MigrationHomeCard(
+                            onOpen = onOpenMigration,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
                 }
                 item(key = "collections") {
                     Column(Modifier.animateItem()) {

@@ -17,5 +17,13 @@ data class MigrationOptions(
     val wifiOnly: Boolean = false,
     val chargingOnly: Boolean = false,
     val skipVideos: Boolean = false,
-    val onlyAfterMs: Long? = null
-)
+    val onlyAfterMs: Long? = null,
+    /**
+     * [ImportProvider.id] frozen at creation. Defaulted so options JSON written by
+     * v0.2 (Google Photos only, no such field) still decodes.
+     */
+    val providerId: String = ImportProvider.GOOGLE_PHOTOS.id
+) {
+    val provider: ImportProvider
+        get() = ImportProvider.fromId(providerId)
+}
