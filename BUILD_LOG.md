@@ -271,3 +271,19 @@ so git push is strongly preferred).
   only when failures = 0.
 - Version bumped: 0.2.0 / versionCode 3. Installs over v0.1.1 (same
   pinned signing cert).
+- CI shipped 2026-12-14: run #5 unit-test failure root-caused to
+  TakeoutFixtureTest reusing a fixed temp zip filename on its second
+  planWith() call (temp.newFile throws); fixed with File(temp.root, name)
+  and the CI diagnostics hook removed from build.gradle.kts
+  (commit 529f17a). Run #10 green:
+  https://github.com/MDTowfiqul/our-cloud-storage/actions/runs/49207250444
+  Artifact OurCloudStorage-android-arm64 (id 16715296845) zip sha256
+  feb710420574a785e053fd3d71d05c9fb0f2038bd259ef53505101288230e04d,
+  digest-matched via nightly.link.
+- APK verified: OurCloudStorage-v0.2.0.apk 60,558,711 bytes,
+  md5 2e2ce33d0bd4eca519503f760edff4f8,
+  sha256 f1e6f53cbd0d10012eb03fc976bc09db13cd70a99d31b2dc55649722ddeab959,
+  badging com.our.cloudstorage 0.2.0/3, label Our Cloud Storage,
+  arm64-v8a, minSdk 26 targetSdk 37; apksigner v2 CN=Our Cloud
+  Storage cert SHA-256 5d4d20c7...639a88cf (pinned; installs over
+  v0.1.1). Still not phone-proven: real Takeout import, login, UI feel.
