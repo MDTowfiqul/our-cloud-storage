@@ -64,7 +64,10 @@ class TakeoutFixtureTest {
     }
 
     private fun writeZip(name: String, entries: List<Pair<String, ByteArray>>): File {
-        val file = temp.newFile(name)
+        // Not temp.newFile: planWith() may run twice in one test, and
+        // TemporaryFolder.newFile throws if the name already exists.
+        // ZipOutputStream truncates on open, so reuse is safe.
+        val file = File(temp.root, name)
         ZipOutputStream(file.outputStream().buffered()).use { zip ->
             for ((path, bytes) in entries) {
                 zip.putNextEntry(ZipEntry(path))
