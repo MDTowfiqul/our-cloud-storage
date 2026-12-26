@@ -70,13 +70,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ourcloudstorage
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle :android:assembleDebug -Pabi=arm64-v8a --no-daemon --console=plain
+        run: gradle :android:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain
 
       - name: Show APK info
-        run: ls -lh android/build/outputs/apk/debug/
+        run: ls -lh android/build/outputs/apk/release/
 
       - uses: actions/upload-artifact@v4
         with:
           name: OurCloudStorage-android-arm64
-          path: android/build/outputs/apk/debug/*-arm64-v8a-debug.apk
+          path: android/build/outputs/apk/release/*-arm64-v8a-release.apk
           if-no-files-found: error
