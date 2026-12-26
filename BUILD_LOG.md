@@ -324,3 +324,31 @@ so git push is strongly preferred).
   badging com.our.cloudstorage 0.3.0/4 arm64 minSdk26 targetSdk37,
   apksigner v2 cert 5d4d20c7...639a88cf (pinned; installs over v0.2.0).
   Not phone-proven: theme look, HUD animation, real provider exports.
+
+## v0.3.1 size reduction (2026-12-26, source only — build NOT confirmed yet)
+- Towfiqul: APK too big, compress as much as possible. v0.3.0 was
+  60,628,591 B: dex 33.7 MB compressed (102.6 MB raw, no R8 — CI built
+  assembleDebug), libtdjni.so 21.7 MB stored uncompressed, arsc 2.35 MB
+  stored, libsqliteJni.so 1.28 MB stored, assets 0.80, res 0.45.
+- Release buildType already had minify+shrinkResources+pinned signing;
+  CI now must switch assembleDebug -> assembleRelease (workflow file
+  cannot be connector-pushed; prepared copy at
+  your_files/our-cloud-storage/build-workflow-v0.3.1.yml, apply via
+  browser; artifact path debug/*-debug.apk -> release/*-release.apk).
+- proguard-rules.pro strengthened: all-package kotlinx.serialization
+  keeps (MigrationOptions/GitHubRelease/FileBase/CollectionSections/
+  Route were outside old telegram-only rule), @Serializable name keeps,
+  enum valueOf keeps (persisted names), WorkManager worker keeps
+  (class names persisted in WorkManager DB), Room database pkg keep.
+- packaging jniLibs useLegacyPackaging=true: .so deflated in APK
+  (libtdjni 21.7 -> ~9.1 MB measured zlib, sqlite 1.28 -> 0.65);
+  trade-off installed size grows / slower install.
+- resConfigs limited to the 18 shipped locales (no bn shipped);
+  compose-resource strings for all languages kept.
+- Removed unused deps: material-kolor (ui, no imports), documentfile
+  (android, no usage); ui-tooling-preview -> debugImplementation.
+- Font subsetting tested: only ~45 KB total saving, skipped.
+- README/docs download links -> releases/latest, stale MD5 removed.
+- Version 0.3.1 / versionCode 5. Estimated APK ~23-28 MB.
+  R8 runtime behaviour NOT proven until CI build + phone test
+  (login, migration resume, scheduled backup, navigation).

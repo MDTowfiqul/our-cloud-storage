@@ -20,6 +20,14 @@ android {
         versionName = libs.versions.appVersion.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Only the locales the app itself ships (AppLanguage); strips the
+        // extra library translations from resources.arsc. No language the
+        // user can pick is dropped.
+        resConfigs(
+            "en", "ar", "de", "es", "fa", "fr", "hi", "id", "it", "ja",
+            "ko", "pl", "pt-rBR", "ru", "tr", "uk", "vi", "zh-rCN"
+        )
     }
 
     val splitAbis = providers.gradleProperty("splitAbis").orNull?.toBoolean() ?: true
@@ -85,7 +93,21 @@ android {
     }
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Compress .so files inside the APK (libtdjni.so alone goes
+            // 21.7 MB stored -> ~9.1 MB deflated). Trade-off: Android
+            // extracts them at install, so installed size grows by the
+            // uncompressed amount and first install is a bit slower.
+            // Download size is what Towfiqul asked to minimise.
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/*.version",
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "DebugProbesKt.bin"
+            )
         }
     }
 }
@@ -121,7 +143,6 @@ dependencies {
     implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -159,7 +180,6 @@ dependencies {
     implementation(libs.telephoto.zoomable.coil)
 
     implementation(libs.androidx.biometric)
-    implementation(libs.androidx.documentfile)
     implementation(libs.androidx.exifinterface)
     implementation(libs.zip4j)
     implementation(libs.zxing.core)
@@ -179,4 +199,5 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
 }

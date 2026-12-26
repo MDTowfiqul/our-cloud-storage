@@ -67,7 +67,6 @@ kotlin {
                 api(libs.coil.compose)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.zxing.core)
-                implementation(libs.material.kolor)
             }
         }
     }

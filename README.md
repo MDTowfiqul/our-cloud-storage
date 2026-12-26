@@ -12,7 +12,7 @@ under your control, with no subscription and no third-party server.
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20arm64-3DDC84?logo=android&logoColor=white)](#install)
 [![Website](https://img.shields.io/badge/website-mdtowfiqul.github.io-057A40)](https://mdtowfiqul.github.io/our-cloud-storage/)
 
-### 🌐 [Website](https://mdtowfiqul.github.io/our-cloud-storage/) · ⬇️ [Download v0.3.0](https://github.com/MDTowfiqul/our-cloud-storage/releases/tag/v0.3.0) · 💬 [Our Family on Telegram](https://t.me/Our_Family_bd/136) · ❤️ [Support on SupportKori](https://www.supportkori.com/mdtowfiqul)
+### 🌐 [Website](https://mdtowfiqul.github.io/our-cloud-storage/) · ⬇️ [Download latest](https://github.com/MDTowfiqul/our-cloud-storage/releases/latest) · 💬 [Our Family on Telegram](https://t.me/Our_Family_bd/136) · ❤️ [Support on SupportKori](https://www.supportkori.com/mdtowfiqul)
 
 </div>
 
