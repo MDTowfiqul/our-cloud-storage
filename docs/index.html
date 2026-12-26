@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="emerald">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Cloud Storage — Your personal cloud, powered by Telegram</title>
+<meta name="description" content="Our Cloud Storage is a personal Android cloud drive powered by your own Telegram account: private channels, optional AES-256-GCM encryption, migration from Google Photos, Drive, Dropbox and more, and five color themes.">
+<meta property="og:title" content="Our Cloud Storage">
+<meta property="og:description" content="Your personal cloud storage, powered by your own Telegram account. No subscription, no third-party server.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mdtowfiqul.github.io/our-cloud-storage/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23057A40'/%3E%3Cpath d='M20 44a10 10 0 1 1 2-19.8A13 13 0 0 1 47 29a8.5 8.5 0 0 1-2 15z' fill='white'/%3E%3Cpath d='M26 38l14-6-4 10-3-4z' fill='%23057A40'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <a class="brand" href="#top" aria-label="Our Cloud Storage home">
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" class="mark-bg"/><path d="M20 44a10 10 0 1 1 2-19.8A13 13 0 0 1 47 29a8.5 8.5 0 0 1-2 15z" class="mark-cloud"/><path d="M26 38l14-6-4 10-3-4z" class="mark-plane"/></svg>
+    <span>Our Cloud Storage</span>
+  </a>
+  <nav class="site-nav" aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#migrate">Migrate</a>
+    <a href="#themes">Themes</a>
+    <a href="#setup">Setup</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="header-actions">
+    <button id="mode-toggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <a class="btn btn-primary btn-small" href="https://github.com/MDTowfiqul/our-cloud-storage/releases/tag/v0.3.0">Download</a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ============ HERO ============ -->
+  <section class="hero" id="top">
+    <div class="hero-copy">
+      <p class="eyebrow">Android · Open source · Apache-2.0</p>
+      <h1>Your personal cloud storage, <span class="accent">powered by your own Telegram account</span></h1>
+      <p class="lede">Files, photos, books and backups live in your private Telegram channels — under your control, with no subscription and no third-party server in between.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://github.com/MDTowfiqul/our-cloud-storage/releases/tag/v0.3.0">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+          Download v0.3.0
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/MDTowfiqul/our-cloud-storage">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+      <ul class="hero-points">
+        <li>Private channels as drives</li>
+        <li>Optional AES-256-GCM encryption</li>
+        <li>Migrate from 8+ clouds</li>
+        <li>5 themes, light &amp; dark</li>
+      </ul>
+    </div>
+
+    <!-- Phone mockup (pure CSS, illustrative) -->
+    <div class="phone-wrap" aria-hidden="true">
+      <div class="phone">
+        <div class="phone-notch"></div>
+        <div class="phone-screen">
+          <div class="ph-status"><span>9:41</span><span class="ph-status-icons">▲ ● ▰</span></div>
+          <div class="ph-head">
+            <div>
+              <p class="ph-hello">Good morning</p>
+              <p class="ph-title">Our Cloud Storage</p>
+            </div>
+            <div class="ph-avatar">T</div>
+          </div>
+          <div class="ph-card ph-storage">
+            <div class="ph-row-between"><span class="ph-card-label">My Drive</span><span class="ph-badge">Private channel</span></div>
+            <p class="ph-big">128.4 GB</p>
+            <div class="ph-progress"><span style="width:64%"></span></div>
+            <p class="ph-muted">Files · Photos · Books · Backups</p>
+          </div>
+          <div class="ph-card ph-migrate">
+            <div class="ph-tile">
+              <svg viewBox="0 0 24 24"><path d="M12 3v10m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            </div>
+            <div>
+              <p class="ph-card-title">Migrate from other cloud storage</p>
+              <p class="ph-muted">Google Photos, Drive, Dropbox and more</p>
+            </div>
+            <span class="ph-chevron">›</span>
+          </div>
+          <p class="ph-section">Recent</p>
+          <div class="ph-list">
+            <div class="ph-item"><span class="ph-file ph-file-pdf">PDF</span><div><p>Al-Bidayah Vol. 4</p><span>42 MB · Books</span></div></div>
+            <div class="ph-item"><span class="ph-file ph-file-img">IMG</span><div><p>Family trip — Cox's Bazar</p><span>3.1 MB · Photos</span></div></div>
+            <div class="ph-item"><span class="ph-file ph-file-zip">ZIP</span><div><p>Takeout part 3</p><span>2 GB · Migrating…</span></div></div>
+          </div>
+          <div class="ph-tabbar">
+            <span class="ph-segment"></span>
+            <button class="ph-tab is-active" type="button" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+            <button class="ph-tab" type="button" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Files</button>
+            <button class="ph-tab" type="button" tabindex="-1"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3 17l5-4 4 3 4-4 5 5"/></svg>Gallery</button>
+            <button class="ph-tab" type="button" tabindex="-1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10l2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/></svg>Settings</button>
+          </div>
+        </div>
+      </div>
+      <p class="phone-caption">Illustrative mockup — try the theme switcher below, the phone follows.</p>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section class="section" id="features">
+    <h2>Everything a drive should do</h2>
+    <p class="section-lede">A real file manager on top of Telegram — not a chat window with files in it.</p>
+    <div class="grid grid-features">
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M20 44a10 10 0 1 1 2-19.8A13 13 0 0 1 47 29a8.5 8.5 0 0 1-2 15z" transform="scale(.36) translate(4 4)"/><path d="M12 3v10m0 0l-4-4m4 4l4-4"/></svg></div><h3>Private channels as drives</h3><p>Each drive is a private Telegram channel on your account. Multiple drives, folders, starred items, collections, notes and search — organised like a proper drive.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>AES-256-GCM encryption</h3><p>Optional per-drive encryption of file bodies, names, captions and the folder tree — encrypted on your device before anything is uploaded.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></svg></div><h3>Streaming with seeking</h3><p>Play video and audio straight from the cloud with seek support — including encrypted files — without downloading first.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div><h3>SHA-256 deduplication</h3><p>The same file never uploads twice. Duplicates become instant server-side copies in every folder they belong in.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0l-.8 12a2 2 0 0 1-2 1.9H8.8a2 2 0 0 1-2-1.9L6 7"/></svg></div><h3>Trash &amp; versions</h3><p>Deleted items go to trash first, hidden and archived items stay out of the way, and backups can keep every version.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></div><h3>Scheduled backup</h3><p>Folder backup on a schedule with Wi-Fi and charging rules, exclusions, and a transfer queue that survives reboots.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9.5 12l2 2 3.5-4"/></svg></div><h3>App lock &amp; recovery</h3><p>Biometric lock, screenshot blocking, encrypted local cache — and passphrase recovery so a new phone can restore your drives.</p></article>
+      <article class="card"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg></div><h3>Honest states</h3><p>Failed loads say so and offer retry — never a fake “nothing here”. Real numbers everywhere, errors that explain the next step.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ MIGRATE ============ -->
+  <section class="section section-alt" id="migrate">
+    <h2>Migrate from other cloud storage</h2>
+    <p class="section-lede">Bring your library home. Export from your old cloud, import here — folder structure preserved, duplicates skipped by hash, pause and resume any time. No fake sign-in buttons: every option really imports.</p>
+    <ul class="chips" aria-label="Supported migration sources">
+      <li>Google Photos</li><li>Google Drive</li><li>Dropbox</li><li>OneDrive</li>
+      <li>iCloud</li><li>MEGA</li><li>pCloud</li><li>Box</li><li>Any ZIP / folder</li>
+    </ul>
+    <div class="grid grid-3">
+      <article class="card"><p class="step-num">1</p><h3>Export</h3><p>For Google Photos, request a Takeout export in 2&nbsp;GB ZIP parts. Other providers: download folders as ZIP, with in-app instructions and a button to each export page.</p></article>
+      <article class="card"><p class="step-num">2</p><h3>Import</h3><p>Pick the parts in the app. Streaming import with a bounded staging window — a 15&nbsp;GB library needs only about 3&nbsp;GB of free space at a time.</p></article>
+      <article class="card"><p class="step-num">3</p><h3>Verify</h3><p>Albums, taken dates, favourites and descriptions are preserved. The final report tells you exactly what landed — delete from the old cloud only when failures&nbsp;=&nbsp;0.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ THEMES ============ -->
+  <section class="section" id="themes">
+    <h2>Not everyone wants minimalist</h2>
+    <p class="section-lede">Five complete Material 3 themes, light and dark, applied instantly in Settings → Appearance → Colors. Try them — this page and the phone above recolor live.</p>
+    <div class="theme-picker" role="radiogroup" aria-label="Preview a theme">
+      <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-pick="monochrome"><span class="swatches"><i style="background:#0A0A0A"></i><i style="background:#FFFFFF"></i><i style="background:#E7E7E7"></i></span>Monochrome<span class="theme-note">Default</span></button>
+      <button type="button" class="theme-card" role="radio" aria-checked="true" data-theme-pick="emerald"><span class="swatches"><i style="background:#057A40"></i><i style="background:#069A51"></i><i style="background:#EFF3F0"></i></span>Emerald<span class="theme-note">#057A40 / #069A51</span></button>
+      <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-pick="ocean"><span class="swatches"><i style="background:#0369A1"></i><i style="background:#38BDF8"></i><i style="background:#E3F0F7"></i></span>Ocean<span class="theme-note">#0369A1</span></button>
+      <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-pick="sunset"><span class="swatches"><i style="background:#C2410C"></i><i style="background:#FB923C"></i><i style="background:#FBEDE3"></i></span>Sunset<span class="theme-note">#C2410C</span></button>
+      <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-pick="violet"><span class="swatches"><i style="background:#6D28D9"></i><i style="background:#A78BFA"></i><i style="background:#EFE9FB"></i></span>Violet<span class="theme-note">#6D28D9</span></button>
+    </div>
+    <p class="fine">Plus a floating tab-bar HUD with a sliding highlighted segment, icon + label on every tab, in every theme.</p>
+  </section>
+
+  <!-- ============ SETUP ============ -->
+  <section class="section section-alt" id="setup">
+    <h2>Setup in two minutes</h2>
+    <p class="section-lede">Bring your own free Telegram API keys — the app talks to Telegram as you, not through anyone's server.</p>
+    <ol class="setup-steps">
+      <li><strong>Get your keys.</strong> Go to <a href="https://my.telegram.org">my.telegram.org</a>, log in, open <em>API development tools</em> and create an app (any title). Copy the <code>api_id</code> and <code>api_hash</code>.</li>
+      <li><strong>Enter them in the app</strong> on first launch, then sign in by phone + code or QR. Keys are stored encrypted on your device.</li>
+      <li><strong>Never share them.</strong> Your api_hash is like a password for your account's API access — it belongs only in the app, never in chat or screenshots.</li>
+    </ol>
+    <div class="install-box">
+      <h3>Install notes</h3>
+      <ul>
+        <li>Android 8.0+ (API 26), arm64-v8a devices.</li>
+        <li>v0.3.0 installs straight over v0.2.0 / v0.1.1. Still on v0.1.0? Uninstall it first (one-time signing change) — your Telegram-side files are safe, you just log in again.</li>
+        <li>APK MD5: <code>f675228e4d457c97850dea4fdbd5bd65</code></li>
+      </ul>
+      <a class="btn btn-primary" href="https://github.com/MDTowfiqul/our-cloud-storage/releases/tag/v0.3.0">Download Our Cloud Storage v0.3.0</a>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section" id="faq">
+    <h2>Honest answers</h2>
+    <div class="faq">
+      <details><summary>How big can one file be?</summary><p>Telegram allows files up to 2&nbsp;GB each, or 4&nbsp;GB with Telegram Premium. Larger files are split automatically by the app and rejoined on download.</p></details>
+      <details><summary>Is it end-to-end encrypted?</summary><p>Normal drives use Telegram's cloud encryption, which is not end-to-end — Telegram could theoretically access the contents. Turn on an encrypted drive and files are AES-256-GCM encrypted on your device before upload. Keep the passphrase safe: losing it means losing that data, by design.</p></details>
+      <details><summary>Can I trust it as my only copy?</summary><p>No — and no single cloud deserves that. Telegram is not a guaranteed storage provider; policies can change and inactive accounts may be deleted. Keep a second copy of anything irreplaceable.</p></details>
+      <details><summary>Why do I need my own api_id and api_hash?</summary><p>Telegram requires every client app to identify itself. Using your own free keys means your account, your limits, your control — and no shared keys to get banned or rate-limited by strangers.</p></details>
+      <details><summary>What happens if I get a new phone?</summary><p>Install the app, enter your keys, sign in, and your drives are rediscovered from your account. Encrypted drives ask for your passphrase, then everything is back.</p></details>
+    </div>
+  </section>
+
+  <!-- ============ LINKS / CTA ============ -->
+  <section class="section cta">
+    <h2>Your files. Your Telegram. Your cloud.</h2>
+    <div class="hero-cta cta-row">
+      <a class="btn btn-primary" href="https://github.com/MDTowfiqul/our-cloud-storage/releases/tag/v0.3.0">Download v0.3.0</a>
+      <a class="btn btn-ghost" href="https://t.me/Our_Family_bd/136">Our Family on Telegram</a>
+      <a class="btn btn-ghost" href="https://www.supportkori.com/mdtowfiqul">Support on SupportKori</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p><strong>Our Cloud Storage</strong> — built by MD Towfiqul Islam, part of the Our family of apps.</p>
+  <p>Engine: <a href="https://github.com/Mahmud0808/TeleDrive">Mahmud0808/TeleDrive</a> (Apache-2.0). UI inspiration: Awd TeleDrive and Telistore. Source: <a href="https://github.com/MDTowfiqul/our-cloud-storage">github.com/MDTowfiqul/our-cloud-storage</a></p>
+  <p class="fine">Not affiliated with Telegram. Telegram is a trademark of Telegram Messenger Inc.</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
