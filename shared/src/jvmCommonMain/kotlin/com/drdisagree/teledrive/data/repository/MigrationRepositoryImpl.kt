@@ -74,17 +74,20 @@ class MigrationRepositoryImpl(
     private sealed interface HeldScan {
         val sources: List<ScannedSource>
         val items: List<PlannedItem>
+        val unreadableCount: Int
 
         data class Takeout(
             val plan: TakeoutPlan,
-            override val sources: List<ScannedSource>
+            override val sources: List<ScannedSource>,
+            override val unreadableCount: Int = 0
         ) : HeldScan {
             override val items: List<PlannedItem> get() = plan.items
         }
 
         data class Archive(
             val plan: ArchivePlan,
-            override val sources: List<ScannedSource>
+            override val sources: List<ScannedSource>,
+            override val unreadableCount: Int = 0
         ) : HeldScan {
             override val items: List<PlannedItem> get() = plan.items
         }
@@ -130,7 +133,7 @@ class MigrationRepositoryImpl(
             )
         }
         val plan = TakeoutPlanner.plan(scanned.scans)
-        heldScan = HeldScan.Takeout(plan, scanned.readable)
+        heldScan = HeldScan.Takeout(plan, scanned.readable, scanned.unreadable.size)
 
         val inDrive = inDriveNameSizes()
         val free = storageInspector.availableBytes()
@@ -158,7 +161,10 @@ class MigrationRepositoryImpl(
                 stagingWindowBytes = StagingWindow.windowBytes(free),
                 largestFileBytes = plan.largestFileBytes,
                 totalEntries = plan.totalEntries,
-                topFolders = plan.topFolders
+                topFolders = plan.topFolders,
+                ignoredMediaEntries = plan.ignoredMediaEntries,
+                ignoredMediaBytes = plan.ignoredMediaBytes,
+                ignoredMediaFolders = plan.ignoredMediaFolders
             )
         )
     }
@@ -186,7 +192,7 @@ class MigrationRepositoryImpl(
                     ?.let { it to source.info.displayName }
             }.toMap()
         )
-        heldScan = HeldScan.Archive(plan, scanned.readable)
+        heldScan = HeldScan.Archive(plan, scanned.readable, scanned.unreadable.size)
 
         val inDrive = inDriveNameSizes()
         val free = storageInspector.availableBytes()
@@ -344,6 +350,23 @@ class MigrationRepositoryImpl(
             )
         }
 
+        // Freeze scan diagnostics onto the session: the report's
+        // safe-to-delete verdict depends on them long after the scan is gone.
+        val frozenOptions = when (held) {
+            is HeldScan.Takeout -> options.copy(
+                scanTotalEntries = held.plan.totalEntries,
+                scanIgnoredEntries = held.plan.ignoredEntries,
+                scanIgnoredMediaEntries = held.plan.ignoredMediaEntries,
+                scanIgnoredMediaBytes = held.plan.ignoredMediaBytes,
+                scanIgnoredMediaFolders = held.plan.ignoredMediaFolders,
+                scanUnreadableSources = held.unreadableCount
+            )
+
+            is HeldScan.Archive -> options.copy(
+                scanIgnoredEntries = held.plan.ignoredEntries,
+                scanUnreadableSources = held.unreadableCount
+            )
+        }
         val now = System.currentTimeMillis()
         val sessionId = UUID.randomUUID().toString()
         val sourceIds = held.sources.map { UUID.randomUUID().toString() }
@@ -356,7 +379,7 @@ class MigrationRepositoryImpl(
                 },
                 status = ImportSessionStatus.RUNNING,
                 chatId = chatId,
-                optionsJson = Json.encodeToString(MigrationOptions.serializer(), options),
+                optionsJson = Json.encodeToString(MigrationOptions.serializer(), frozenOptions),
                 totalItems = items.size,
                 totalBytes = items.sumOf { it.sizeBytes },
                 createdAt = now,
@@ -417,7 +440,7 @@ class MigrationRepositoryImpl(
             })
         }
         heldScan = null
-        scheduler.kick(sessionId, options.wifiOnly, options.chargingOnly)
+        scheduler.kick(sessionId, frozenOptions.wifiOnly, frozenOptions.chargingOnly)
         return AppResult.Success(sessionId)
     }
 

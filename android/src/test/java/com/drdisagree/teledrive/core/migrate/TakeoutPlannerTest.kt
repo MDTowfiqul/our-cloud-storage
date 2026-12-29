@@ -214,6 +214,75 @@ class TakeoutPlannerTest {
     }
 
     @Test
+    fun `lone album evidence promotes localized root so year folders count`() {
+        // Regression: only album folders carried metadata.json evidence;
+        // canonical localized year folders beside them (media, no sidecars
+        // in the picked parts) were silently ignored, importing a tiny
+        // album-only subset of a multi-GB export.
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Takeout/FotosXYZ/২০২৩ সালের ছবি/IMG_1.jpg", 100L, null),
+                        Triple("Takeout/FotosXYZ/২০২৩ সালের ছবি/clip.mp4", 900L, null),
+                        Triple("Takeout/FotosXYZ/পরিবার/IMG_1.jpg", 100L, null),
+                        Triple(
+                            "Takeout/FotosXYZ/পরিবার/metadata.json",
+                            40L,
+                            """{"albumData":{"title":"পরিবার"}}"""
+                        )
+                    )
+                )
+            )
+        )
+        assertEquals(3, plan.items.size)
+        assertEquals(1, plan.videoCount)
+        assertEquals(1, plan.albumOccurrences)
+        assertEquals(0, plan.ignoredMediaEntries)
+    }
+
+    @Test
+    fun `ignored media is counted with bytes and folders`() {
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Takeout/Google Photos/Photos from 2023/IMG_1.jpg", 100L, null),
+                        Triple("Takeout/Drive/big.mp4", 5_000L, null),
+                        Triple("Takeout/Drive/photo.jpg", 200L, null),
+                        Triple("Takeout/Mail/messages.mbox", 999L, null)
+                    )
+                )
+            )
+        )
+        assertEquals(1, plan.items.size)
+        assertEquals(2, plan.ignoredMediaEntries)
+        assertEquals(5_200L, plan.ignoredMediaBytes)
+        assertTrue(plan.ignoredMediaFolders.any { it.startsWith("Takeout/Drive") })
+    }
+
+    @Test
+    fun `sidecar body proof recognizes folder when names do not pair`() {
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Takeout/XYZ/Jahr/IMG_1.jpg", 100L, null),
+                        Triple(
+                            "Takeout/XYZ/Jahr/renamed.json",
+                            50L,
+                            sidecarJson("IMG_1.jpg")
+                        ),
+                        Triple("Takeout/XYZ/Jahr/IMG_2.jpg", 100L, null)
+                    )
+                )
+            )
+        )
+        assertEquals(2, plan.items.size)
+        assertEquals(0, plan.ignoredMediaEntries)
+    }
+
+    @Test
     fun `missing sidecar warns but still plans`() {
         val plan = TakeoutPlanner.plan(
             listOf(

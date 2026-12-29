@@ -28,7 +28,11 @@ data class TakeoutScanSummary(
     /** All entries seen, recognized or not; shown so a zero is never silent. */
     val totalEntries: Int = 0,
     /** Most common top folders inside the sources, for zero diagnosis. */
-    val topFolders: List<String> = emptyList()
+    val topFolders: List<String> = emptyList(),
+    /** Media-like entries not recognized as Google Photos; blocks safe-to-delete. */
+    val ignoredMediaEntries: Int = 0,
+    val ignoredMediaBytes: Long = 0,
+    val ignoredMediaFolders: List<String> = emptyList()
 ) {
     val mediaCount: Int get() = photoCount + videoCount
 

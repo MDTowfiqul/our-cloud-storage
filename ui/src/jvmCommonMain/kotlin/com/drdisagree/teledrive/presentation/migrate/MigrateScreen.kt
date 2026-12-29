@@ -80,7 +80,10 @@ import com.drdisagree.teledrive.resources.migrate_report_cancelled
 import com.drdisagree.teledrive.resources.migrate_report_copies
 import com.drdisagree.teledrive.resources.migrate_report_duplicates
 import com.drdisagree.teledrive.resources.migrate_report_failed
+import com.drdisagree.teledrive.resources.migrate_report_ignored_media
+import com.drdisagree.teledrive.resources.migrate_report_ignored_media_folders
 import com.drdisagree.teledrive.resources.migrate_report_not_safe
+import com.drdisagree.teledrive.resources.migrate_report_not_safe_ignored
 import com.drdisagree.teledrive.resources.migrate_report_safe
 import com.drdisagree.teledrive.resources.migrate_report_skipped
 import com.drdisagree.teledrive.resources.migrate_report_title
@@ -101,6 +104,8 @@ import com.drdisagree.teledrive.resources.migrate_summary_albums
 import com.drdisagree.teledrive.resources.migrate_summary_archive_trash
 import com.drdisagree.teledrive.resources.migrate_summary_dates
 import com.drdisagree.teledrive.resources.migrate_summary_entries
+import com.drdisagree.teledrive.resources.migrate_summary_ignored_media
+import com.drdisagree.teledrive.resources.migrate_summary_ignored_media_folders
 import com.drdisagree.teledrive.resources.migrate_summary_zero_folders
 import com.drdisagree.teledrive.resources.migrate_summary_zero_hint
 import com.drdisagree.teledrive.resources.migrate_summary_duplicates
@@ -449,6 +454,24 @@ private fun SummaryStep(state: MigrateUiState, viewModel: MigrateViewModel) {
             summary.ignoredEntries
         )
     )
+    if (summary.ignoredMediaEntries > 0) {
+        Text(
+            stringResource(
+                Res.string.migrate_summary_ignored_media,
+                summary.ignoredMediaEntries,
+                Formatters.bytes(summary.ignoredMediaBytes)
+            ),
+            color = MaterialTheme.colorScheme.error
+        )
+        if (summary.ignoredMediaFolders.isNotEmpty()) {
+            Text(
+                stringResource(
+                    Res.string.migrate_summary_ignored_media_folders,
+                    summary.ignoredMediaFolders.joinToString(", ")
+                )
+            )
+        }
+    }
     if (summary.mediaCount == 0) {
         Text(
             stringResource(Res.string.migrate_summary_zero_hint),
@@ -840,6 +863,28 @@ private fun ReportStep(
     }
     val status = report?.session?.status ?: state.session?.status
     val providerName = stringResource(state.provider.ui().nameRes)
+    val scanOptions = report?.session?.options ?: state.session?.options
+    val unrecognizedMedia = scanOptions?.scanIgnoredMediaEntries ?: 0
+    if (unrecognizedMedia > 0) {
+        Text(
+            stringResource(
+                Res.string.migrate_report_ignored_media,
+                unrecognizedMedia,
+                Formatters.bytes(scanOptions?.scanIgnoredMediaBytes ?: 0)
+            ),
+            color = MaterialTheme.colorScheme.error
+        )
+        val folders = scanOptions?.scanIgnoredMediaFolders.orEmpty()
+        if (folders.isNotEmpty()) {
+            Text(
+                stringResource(
+                    Res.string.migrate_report_ignored_media_folders,
+                    folders.joinToString(", ")
+                )
+            )
+        }
+    }
+    val fullyRecognized = scanOptions?.sourceFullyRecognized ?: true
     when {
         status == ImportSessionStatus.CANCELLED -> Text(
             if (state.provider.isTakeout) {
@@ -849,7 +894,8 @@ private fun ReportStep(
             }
         )
 
-        status == ImportSessionStatus.COMPLETED && counts?.safeToDeleteSource == true ->
+        status == ImportSessionStatus.COMPLETED &&
+                counts?.safeToDeleteSource == true && fullyRecognized ->
             Text(
                 if (state.provider.isTakeout) {
                     stringResource(Res.string.migrate_report_safe)
@@ -860,6 +906,11 @@ private fun ReportStep(
                     )
                 }
             )
+
+        status == ImportSessionStatus.COMPLETED && !fullyRecognized -> Text(
+            stringResource(Res.string.migrate_report_not_safe_ignored),
+            color = MaterialTheme.colorScheme.error
+        )
 
         else -> Text(
             if (state.provider.isTakeout) {

@@ -157,7 +157,9 @@ class MigrationOrchestrator(
             copied = count(ImportItemState.COPIED),
             failed = count(ImportItemState.FAILED),
             skipped = count(ImportItemState.SKIPPED),
-            uploadedBytes = bytes(ImportItemState.UPLOADED) + bytes(ImportItemState.COPIED),
+            // Album copies are server-side; counting their bytes as uploaded
+            // overstated what actually left the phone.
+            uploadedBytes = bytes(ImportItemState.UPLOADED),
             duplicateBytes = bytes(ImportItemState.DUPLICATE),
             totalBytes = byState.values.sumOf { it.bytes },
             warnings = importDao.warningCount(sessionId),

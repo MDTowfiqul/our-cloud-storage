@@ -390,3 +390,46 @@ so git push is strongly preferred).
   no-prefix nested, unreadable/empty zip errors (both readers).
 - Version 0.3.2 / versionCode 6. NOT pushed/built — awaiting his
   build confirmation.
+- BUILT 2026-12-29: run #22 success (554420e):
+  https://github.com/MDTowfiqul/our-cloud-storage/actions/runs/52554995610
+  Runs #18-21 red at Unit tests: root cause compile error
+  `photosRoots += emptyList()` (ambiguous +=, val reassignment) in
+  TakeoutPlanner, found by standalone kotlinc compile; fixed to
+  `photosRoots.add(emptyList())` (c070196). Also PlatformLog runCatching
+  (Log stub crash in corrupt-zip test, 0fd05a2) and verbose test logging
+  via tasks.withType<Test> (554420e; unitTests.all broke AGP9 config).
+  Local .github/workflows/build.yml has unpushed diagnostics edits
+  (--stacktrace + test-report artifact upload) — apply via browser or
+  discard; not in repo.
+  OurCloudStorage-v0.3.2.apk = 16,031,042 bytes, md5
+  0078056f5a6150c66c20b3e831c7b7a1, sha256
+  7129ffa5376a4527a5072ffb5b113096308bef79dae0f34fe41d803e1e25621c.
+  Verified: com.our.cloudstorage 0.3.2/versionCode 6, arm64-v8a,
+  minSdk 26 targetSdk 37, v2 signer cert SHA-256 5d4d20c7...639a88cf
+  (pinned; installs over v0.3.1). Saved
+  goals/our-cloud-storage-app/files/our-cloud-storage/.
+  Real Takeout scan on his parts NOT phone-proven yet.
+
+## v0.3.3 (source only, 2026-12-29) — Takeout partial-recognition honesty
+- Bug: user's ~9 GB Takeout parts imported only 16 uploaded / 76 album
+  copies / 0 failed, yet report said "Everything imported. It is safe to
+  delete the Takeout zips...". safeToDeleteSource only checked failed/
+  remaining; ignored/unrecognized entries were never accounted, report
+  showed no scanned/ignored diagnostics, summary topFolders only on
+  zero-result. Also uploadedBytes double-counted album-copy bytes.
+- Planner: ignoredMediaEntries/Bytes/Folders tracked. Recognition
+  broadened: ONE evidence folder now promotes its product parent
+  (Takeout/<product>) to Photos root (was 2+; album-metadata-only
+  evidence could leave canonical year folders ignored); sidecar body
+  photoTakenTime proves a folder even when names don't pair; album
+  metadata.json with albumData but unparseable title still evidence;
+  nested folders under an evidence folder recognized; localized/Bengali
+  year-folder names count as year evidence.
+- Diagnostics frozen into MigrationOptions at start (no schema change);
+  report shows unrecognized media count/bytes/folders and safe-to-delete
+  requires sourceFullyRecognized (0 ignored media, 0 unreadable sources).
+  Summary warns in red whenever ignored media > 0, with folders.
+- Tests: lone-album-evidence promotion w/ Bengali year folder, ignored
+  media accounting, sidecar-body proof, safe-to-delete gate.
+- Version 0.3.3 / versionCode 7. NOT pushed/built — awaiting his
+  build confirmation. Static checks only (no Java in VM).

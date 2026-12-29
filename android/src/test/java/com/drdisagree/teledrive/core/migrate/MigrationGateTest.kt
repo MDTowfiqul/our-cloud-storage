@@ -73,4 +73,19 @@ class MigrationGateTest {
         )
         assertFalse(MigrationCounts().safeToDeleteSource)
     }
+
+    @Test
+    fun `unrecognized media blocks safe to delete`() {
+        // A completed run over a partially recognized export must never
+        // tell the user the source is safe to delete.
+        assertTrue(MigrationOptions().sourceFullyRecognized)
+        assertFalse(
+            MigrationOptions(scanIgnoredMediaEntries = 400)
+                .sourceFullyRecognized
+        )
+        assertFalse(
+            MigrationOptions(scanUnreadableSources = 1)
+                .sourceFullyRecognized
+        )
+    }
 }

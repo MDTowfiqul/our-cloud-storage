@@ -22,8 +22,24 @@ data class MigrationOptions(
      * [ImportProvider.id] frozen at creation. Defaulted so options JSON written by
      * v0.2 (Google Photos only, no such field) still decodes.
      */
-    val providerId: String = ImportProvider.GOOGLE_PHOTOS.id
+    val providerId: String = ImportProvider.GOOGLE_PHOTOS.id,
+    /**
+     * Scan diagnostics frozen at start. The report may only call the source
+     * safe to delete when nothing media-like was left unrecognized and every
+     * picked source was readable; defaults keep old sessions decodable
+     * (they predate the check and are not re-judged).
+     */
+    val scanTotalEntries: Int = 0,
+    val scanIgnoredEntries: Int = 0,
+    val scanIgnoredMediaEntries: Int = 0,
+    val scanIgnoredMediaBytes: Long = 0,
+    val scanIgnoredMediaFolders: List<String> = emptyList(),
+    val scanUnreadableSources: Int = 0
 ) {
     val provider: ImportProvider
         get() = ImportProvider.fromId(providerId)
+
+    /** True when the scan recognized everything media-like it was given. */
+    val sourceFullyRecognized: Boolean
+        get() = scanIgnoredMediaEntries == 0 && scanUnreadableSources == 0
 }

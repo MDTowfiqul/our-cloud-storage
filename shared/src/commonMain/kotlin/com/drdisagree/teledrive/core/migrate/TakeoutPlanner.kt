@@ -67,7 +67,16 @@ data class TakeoutPlan(
     val totalEntries: Int = 0,
     val sourceEntryCounts: List<Int> = emptyList(),
     /** Most common top folders ("Takeout/Mail"), for zero-result diagnosis. */
-    val topFolders: List<String> = emptyList()
+    val topFolders: List<String> = emptyList(),
+    /**
+     * Media-like entries that were NOT recognized as Google Photos. Non-zero
+     * means part of the picked export was not imported, so the report must
+     * never claim the source is safe to delete.
+     */
+    val ignoredMediaEntries: Int = 0,
+    val ignoredMediaBytes: Long = 0,
+    /** Folders holding ignored media, largest first: "Takeout/Drive (12, 3.1 GB)" style counts only. */
+    val ignoredMediaFolders: List<String> = emptyList()
 ) {
     val photoCount: Int get() = items.count { !it.isVideo }
     val videoCount: Int get() = items.count { it.isVideo }
@@ -124,6 +133,7 @@ object TakeoutPlanner {
     fun plan(sources: List<TakeoutSourceScan>): TakeoutPlan {
         val items = mutableListOf<PlannedItem>()
         var ignored = 0
+        val ignoredMedia = mutableListOf<TakeoutEntry>()
         var missing = 0
         var warnings = 0
 
@@ -140,6 +150,9 @@ object TakeoutPlanner {
                 val relative = roots.relative(entry.path)
                 if (relative == null) {
                     ignored++
+                    if (isMediaName(fileNameOf(entry.path))) {
+                        ignoredMedia += entry
+                    }
                     null
                 } else {
                     entry to relative
@@ -240,7 +253,18 @@ object TakeoutPlanner {
             warnings = warnings,
             totalEntries = sources.sumOf { it.entries.size },
             sourceEntryCounts = sources.map { it.entries.size },
-            topFolders = topFolders
+            topFolders = topFolders,
+            ignoredMediaEntries = ignoredMedia.size,
+            ignoredMediaBytes = ignoredMedia.sumOf { it.sizeBytes },
+            ignoredMediaFolders = ignoredMedia
+                .groupingBy { entry ->
+                    segmentsOf(entry.path).dropLast(1).take(3)
+                        .joinToString("/").ifEmpty { "(root)" }
+                }
+                .eachCount().entries
+                .sortedByDescending { it.value }
+                .take(8)
+                .map { "${it.key} (${it.value})" }
         )
     }
 
@@ -305,9 +329,14 @@ object TakeoutPlanner {
                 }
             }
             val directory = segments.dropLast(1)
-            if (directory in evidenceDirectories) {
-                // Loose evidence folder: keep its own name as the folder.
-                return segments.takeLast(2).joinToString("/")
+            // Evidence folder itself or nested inside one: keep the evidence
+            // folder's own name as the classification folder.
+            val evidence = evidenceDirectories
+                .filter { directory.size >= it.size &&
+                        directory.subList(0, it.size) == it }
+                .maxByOrNull { it.size }
+            if (evidence != null) {
+                return segments.drop(evidence.size - 1).joinToString("/")
             }
             if (shallowSources && segments.size <= 2 &&
                 (isMediaName(segments.last()) ||
@@ -338,6 +367,7 @@ object TakeoutPlanner {
         // Per-directory media/sidecar inventory across all parts.
         val mediaByDirectory = mutableMapOf<List<String>, MutableList<String>>()
         val sidecarNamesByDirectory = mutableMapOf<List<String>, MutableList<String>>()
+        val takenTimeDirectories = mutableSetOf<List<String>>()
         for (source in sources) {
             for (entry in source.entries) {
                 val segments = segmentsOf(entry.path)
@@ -349,6 +379,11 @@ object TakeoutPlanner {
                         mediaByDirectory.getOrPut(directory) { mutableListOf() } += name
 
                     SidecarPairing.isSidecarName(name) -> {
+                        if (source.jsonBodies[entry.path]
+                                ?.contains("\"photoTakenTime\"") == true
+                        ) {
+                            takenTimeDirectories += directory
+                        }
                         sidecarNamesByDirectory.getOrPut(directory) { mutableListOf() } += name
                         sidecarsByDirectory.getOrPut(
                             directory.joinToString("/")
@@ -358,9 +393,11 @@ object TakeoutPlanner {
                     SidecarPairing.isAlbumMetadataName(name) -> {
                         val body = source.jsonBodies[entry.path]
                         val title = body?.let(TakeoutSidecarParser::albumTitle)
-                        if (title != null) {
+                        if (title != null || body?.contains("\"albumData\"") == true) {
                             albumMetadataDirectories += directory.joinToString("/")
-                            albumTitles[directory.joinToString("/")] = title
+                            if (title != null) {
+                                albumTitles[directory.joinToString("/")] = title
+                            }
                             evidenceDirectories += directory
                         }
                     }
@@ -384,22 +421,29 @@ object TakeoutPlanner {
             }
             // A bare year in a folder name is not proof (Drive has those);
             // the "Photos from YYYY" shape or paired sidecars are.
-            val yearLike = yearFolder.matches(directory.last().trim())
-            if (pairedByName || yearLike) evidenceDirectories += directory
+            val yearLike = isYearFolder(directory.last().trim())
+            // A sidecar body carrying photoTakenTime beside media proves a
+            // Photos folder even when names do not pair (truncation, renames).
+            val bodyProof = directory in takenTimeDirectories
+            if (pairedByName || yearLike || bodyProof) {
+                evidenceDirectories += directory
+            }
         }
 
-        // A parent shared by 2+ evidence folders is the Photos root, so
-        // sibling folders whose sidecars are in another part still count.
-        // A lone evidence folder under "Takeout" does not promote the whole
-        // export (other products live there too).
+        // One evidence folder proves its product parent is the Photos root
+        // (Takeout/<product>/<folder>), so sibling year/album folders whose
+        // sidecars are missing or in another part still count. Previously
+        // 2+ were required, which could recognize only the album folders
+        // carrying metadata.json and silently ignore every canonical year
+        // folder beside them. A lone evidence folder directly under
+        // "Takeout" (parent size 1) does not promote the whole export:
+        // other products live there too.
         val evidenceParents = evidenceDirectories
             .filter { it.size >= 2 }
-            .groupingBy { it.dropLast(1) }
-            .eachCount()
-        for ((parent, count) in evidenceParents) {
-            if (count >= 2 || parent.last().lowercase() in googlePhotosNames) {
-                photosRoots += parent
-            }
+            .map { it.dropLast(1) }
+            .toSet()
+        for (parent in evidenceParents) {
+            photosRoots += parent
         }
         // Year folder at the top: the source root itself is the Photos folder.
         val extractedRoot =
