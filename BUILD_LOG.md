@@ -352,3 +352,41 @@ so git push is strongly preferred).
 - Version 0.3.1 / versionCode 5. Estimated APK ~23-28 MB.
   R8 runtime behaviour NOT proven until CI build + phone test
   (login, migration resume, scheduled backup, navigation).
+- BUILT 2026-12-26: run #16 (b8e77b9, assembleRelease) produced no
+  artifact; raised Gradle heap 2g -> 6g (dca1db5, gradle.properties,
+  connector push approved) and run #17 succeeded in 6m24s:
+  https://github.com/MDTowfiqul/our-cloud-storage/actions/runs/51965154047
+  Artifact zip 15,447,488 B via nightly.link branch URL.
+  OurCloudStorage-v0.3.1.apk = 16,028,410 bytes (15.3 MiB), down from
+  v0.3.0 60,628,591 (73.6% smaller), md5
+  1104fa922c18ea77b7f50bf396d5da05, sha256
+  8ef10a5e04921c8020d4f45493fd1e4465085215c992a78784d7c023fd9a0b3d.
+  aapt2: com.our.cloudstorage 0.3.1/versionCode 5, arm64-v8a,
+  minSdk 26 targetSdk 37; apksigner v2 cert SHA-256
+  5d4d20c7...639a88cf (pinned; installs over v0.3.0).
+  Saved goals/our-cloud-storage-app/files/our-cloud-storage/.
+  R8 runtime NOT phone-proven: login, migration resume, scheduled
+  backup, navigation, playback need Towfiqul's phone test.
+
+## v0.3.2 (source only, 2026-12-29) — Takeout scan zero fix
+- Bug: user picked 5 real Takeout parts, scan found 0 photos/videos,
+  Continue disabled, no reason shown. Root causes in code: planner only
+  recognized the English "Google Photos" folder segment (localized
+  exports fell through to ignore-everything), the Photos summary never
+  showed ignoredEntries, and zip read failures / empty zips were
+  swallowed as an empty scan.
+- Planner: localized Google Photos folder names, plus content proof —
+  media paired with sidecars / album metadata.json prove a Photos root
+  in any language; evidence is global across parts (sidecar in another
+  part still pairs). Other products (Mail/Drive) stay ignored.
+  Album-vs-canonical under evidence roots uses metadata.json presence,
+  so localized year/archive/trash folders stay canonical.
+- Never silent zero: plan/summary carry totalEntries + topFolders;
+  summary always shows scanned/ignored counts, and on zero shows a
+  hint plus folders found inside. Zip scan now returns Result; empty
+  or unreadable zips are errors with reasons, shown per file.
+- Tests: localized layout via real reader, unknown-root evidence,
+  other-products zero + diagnostics, cross-part sidecar pairing,
+  no-prefix nested, unreadable/empty zip errors (both readers).
+- Version 0.3.2 / versionCode 6. NOT pushed/built — awaiting his
+  build confirmation.

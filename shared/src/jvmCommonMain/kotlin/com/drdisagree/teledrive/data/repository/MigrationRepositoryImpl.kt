@@ -156,7 +156,9 @@ class MigrationRepositoryImpl(
                 unreadableSources = scanned.unreadable,
                 freeBytes = free,
                 stagingWindowBytes = StagingWindow.windowBytes(free),
-                largestFileBytes = plan.largestFileBytes
+                largestFileBytes = plan.largestFileBytes,
+                totalEntries = plan.totalEntries,
+                topFolders = plan.topFolders
             )
         )
     }
@@ -228,17 +230,29 @@ class MigrationRepositoryImpl(
         val unreadable = mutableListOf<String>()
         expanded.forEachIndexed { index, scanned ->
             onProgress(scanned.info.displayName, 0)
-            val scan = if (scanned.info.kind == TakeoutSourceKind.ZIP) {
+            val result = if (scanned.info.kind == TakeoutSourceKind.ZIP) {
                 zipReader.scanZip(scanned.info, index, { seen ->
                     onProgress(scanned.info.displayName, seen)
                 }, readJsonBodies = readJsonBodies)
             } else {
                 val files = sourceAccess.listFolder(scanned.info.reference)
                     .filter { !it.relativePath.endsWith(".zip", ignoreCase = true) }
-                zipReader.scanFiles(files, index, readJsonBodies = readJsonBodies)
+                if (files.isEmpty()) {
+                    Result.failure(
+                        IllegalStateException("folder is empty or could not be listed")
+                    )
+                } else {
+                    Result.success(
+                        zipReader.scanFiles(files, index, readJsonBodies = readJsonBodies)
+                    )
+                }
             }
+            val scan = result.getOrNull()
             if (scan == null) {
-                unreadable += scanned.info.displayName
+                val reason = result.exceptionOrNull()?.message
+                    ?: result.exceptionOrNull()?.javaClass?.simpleName
+                    ?: "unknown error"
+                unreadable += "${scanned.info.displayName} — $reason"
             } else {
                 // Re-index so plan sourceIndex matches the readable source list.
                 scans += scan.copy(sourceIndex = readable.size)

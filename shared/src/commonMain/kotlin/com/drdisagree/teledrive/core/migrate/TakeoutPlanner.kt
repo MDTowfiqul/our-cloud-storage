@@ -62,7 +62,12 @@ data class TakeoutPlan(
     val ignoredEntries: Int,
     val unpairedSidecars: Int,
     val missingSidecars: Int,
-    val warnings: Int
+    val warnings: Int,
+    /** Every entry seen across all sources, recognized or not. Never silent. */
+    val totalEntries: Int = 0,
+    val sourceEntryCounts: List<Int> = emptyList(),
+    /** Most common top folders ("Takeout/Mail"), for zero-result diagnosis. */
+    val topFolders: List<String> = emptyList()
 ) {
     val photoCount: Int get() = items.count { !it.isVideo }
     val videoCount: Int get() = items.count { it.isVideo }
@@ -119,14 +124,20 @@ object TakeoutPlanner {
     fun plan(sources: List<TakeoutSourceScan>): TakeoutPlan {
         val items = mutableListOf<PlannedItem>()
         var ignored = 0
-        var unpaired = 0
         var missing = 0
         var warnings = 0
 
+        // Evidence is global across parts: a zip part may hold media whose
+        // sidecars (or album metadata) landed in another part, and vice versa.
+        val roots = detectRoots(sources)
+        val globalBodies = mutableMapOf<String, String>()
+        for (source in sources) globalBodies.putAll(source.jsonBodies)
+        val pairedSidecarPaths = mutableSetOf<String>()
+        val acceptedSidecarPaths = mutableSetOf<String>()
+
         for (source in sources) {
-            val stripRoot = rootStripper(source.entries)
             val rooted = source.entries.mapNotNull { entry ->
-                val relative = stripRoot(entry.path)
+                val relative = roots.relative(entry.path)
                 if (relative == null) {
                     ignored++
                     null
@@ -138,32 +149,41 @@ object TakeoutPlanner {
                 relative.substringBeforeLast('/', "")
             }
             for ((directory, entries) in byDirectory) {
-                val classification = classify(directory)
                 val media = entries.filter { (entry, _) -> isMediaName(fileNameOf(entry.path)) }
+                // Sidecars for this directory from every part, not just this one.
+                val fullDir = entries.firstOrNull()?.first?.path
+                    ?.replace('\\', '/')?.substringBeforeLast('/', "").orEmpty()
+                val globalSidecars = roots.sidecarsByDirectory[fullDir].orEmpty()
                 val sidecarEntries = entries.filter { (entry, _) ->
                     SidecarPairing.isSidecarName(fileNameOf(entry.path))
                 }
+                sidecarEntries.forEach { (entry, _) -> acceptedSidecarPaths += entry.path }
                 val albumMetadata = entries.firstOrNull { (entry, _) ->
                     SidecarPairing.isAlbumMetadataName(fileNameOf(entry.path))
                 }
+                val hasAlbumMetadata = albumMetadata != null ||
+                        roots.albumMetadataDirectories.contains(fullDir)
                 ignored += entries.size - media.size - sidecarEntries.size -
                         if (albumMetadata != null) 1 else 0
 
-                val sidecarsByName = sidecarEntries.associate { (entry, _) ->
-                    fileNameOf(entry.path) to
-                            source.jsonBodies[entry.path]?.let(TakeoutSidecarParser::parse)
-                }
+                val classification = classify(directory, hasAlbumMetadata, roots.knownRoot)
+                val sidecarsByName = globalSidecars.associateWith { path ->
+                    globalBodies[path]?.let(TakeoutSidecarParser::parse)
+                }.mapKeys { (path, _) -> fileNameOf(path) }
                 val pairing = SidecarPairing.pair(
                     mediaNames = media.map { (entry, _) -> fileNameOf(entry.path) },
                     sidecars = sidecarsByName
                 )
-                unpaired += pairing.unpairedSidecars.size
+                pairing.pairs.values.forEach { name ->
+                    globalSidecars.firstOrNull { fileNameOf(it) == name }
+                        ?.let { pairedSidecarPaths += it }
+                }
                 warnings += pairing.warnings
 
                 val albumName = if (classification.kind == OccurrenceKind.ALBUM) {
                     val title = albumMetadata?.let { (entry, _) ->
-                        source.jsonBodies[entry.path]?.let(TakeoutSidecarParser::albumTitle)
-                    }
+                        globalBodies[entry.path]?.let(TakeoutSidecarParser::albumTitle)
+                    } ?: roots.albumTitles[fullDir]
                     FileNameUtils.sanitize(title ?: classification.albumName.orEmpty())
                 } else {
                     null
@@ -201,13 +221,26 @@ object TakeoutPlanner {
             }
         }
 
+        val topFolders = sources.flatMap { it.entries }
+            .groupingBy { entry ->
+                segmentsOf(entry.path).take(2).joinToString("/")
+                    .ifEmpty { "(root)" }
+            }
+            .eachCount().entries
+            .sortedByDescending { it.value }
+            .take(8)
+            .map { "${it.key} (${it.value})" }
+
         return TakeoutPlan(
             items = items,
             albumNames = items.mapNotNull { it.albumName }.distinct().sorted(),
             ignoredEntries = ignored,
-            unpairedSidecars = unpaired,
+            unpairedSidecars = (acceptedSidecarPaths - pairedSidecarPaths).size,
             missingSidecars = missing,
-            warnings = warnings
+            warnings = warnings,
+            totalEntries = sources.sumOf { it.entries.size },
+            sourceEntryCounts = sources.map { it.entries.size },
+            topFolders = topFolders
         )
     }
 
@@ -218,68 +251,220 @@ object TakeoutPlanner {
         val trashed: Boolean = false
     )
 
-    private fun classify(directory: String): Classification {
+    private fun classify(
+        directory: String,
+        hasAlbumMetadata: Boolean,
+        knownRoot: Boolean
+    ): Classification {
         val first = directory.substringBefore('/').trim()
         return when {
             first.isEmpty() -> Classification(OccurrenceKind.CANONICAL)
-            yearFolder.matches(first) -> Classification(OccurrenceKind.CANONICAL)
-            first.equals("Archive", ignoreCase = true) ->
+            // An album named "Eid 2023" is still an album: metadata wins.
+            hasAlbumMetadata ->
+                Classification(OccurrenceKind.ALBUM, albumName = first)
+
+            isYearFolder(first) -> Classification(OccurrenceKind.CANONICAL)
+            first.lowercase() in archiveNames ->
                 Classification(OccurrenceKind.CANONICAL, archived = true)
 
-            first.equals("Trash", ignoreCase = true) ->
+            first.lowercase() in trashNames ->
                 Classification(OccurrenceKind.CANONICAL, trashed = true)
 
-            else -> Classification(OccurrenceKind.ALBUM, albumName = first)
+            // Under a recognized Google Photos root, any other folder is an
+            // album. Under an evidence-detected (localized) root, an album
+            // folder carries metadata.json; a folder without one is a
+            // localized year/archive/trash folder, i.e. canonical.
+            knownRoot ->
+                Classification(OccurrenceKind.ALBUM, albumName = first)
+
+            else -> Classification(OccurrenceKind.CANONICAL)
+        }
+    }
+
+    private class Roots(
+        /** Prefixes (segment lists) that are a Google Photos folder. */
+        private val photosRoots: List<List<String>>,
+        /** True when a root was recognized by name, not only by evidence. */
+        val knownRoot: Boolean,
+        /** Directories proven to be Photos folders by sidecar/album evidence. */
+        private val evidenceDirectories: Set<List<String>>,
+        private val shallowSources: Boolean,
+        val sidecarsByDirectory: Map<String, List<String>>,
+        val albumMetadataDirectories: Set<String>,
+        val albumTitles: Map<String, String>
+    ) {
+        /** Path relative to the Photos root, or null when not Photos content. */
+        fun relative(path: String): String? {
+            val segments = segmentsOf(path)
+            if (segments.isEmpty()) return null
+            for (root in photosRoots) {
+                if (segments.size > root.size &&
+                    segments.subList(0, root.size) == root
+                ) {
+                    return segments.drop(root.size).joinToString("/")
+                }
+            }
+            val directory = segments.dropLast(1)
+            if (directory in evidenceDirectories) {
+                // Loose evidence folder: keep its own name as the folder.
+                return segments.takeLast(2).joinToString("/")
+            }
+            if (shallowSources && segments.size <= 2 &&
+                (isMediaName(segments.last()) ||
+                        segments.last().endsWith(".json", ignoreCase = true))
+            ) {
+                return segments.joinToString("/")
+            }
+            return null
         }
     }
 
     /**
-     * Paths arrive as `Takeout/Google Photos/...` in zips, but an extracted folder the
-     * user picked may start at `Google Photos/` or at the year folders themselves, and
-     * a re-zipped export may have no prefix at all. The root is decided per source:
-     * a `Google Photos` segment wins; otherwise a year/Archive/Trash folder at the top
-     * means the source root is the photos folder; otherwise a shallow source of only
-     * media and sidecars is albums and loose files. Anything else is another Takeout
-     * product and is ignored rather than guessed at.
+     * Finds the Google Photos root(s) in any layout: `Takeout/Google Photos/…`,
+     * localized product folders (Google Fotos, Google ফটো, …), no prefix, or a
+     * folder name we do not know at all — the last is proven by content:
+     * media paired with photoTakenTime sidecars, or album metadata.json.
+     * Other Takeout products (Mail, Drive, …) have neither, so they stay
+     * ignored rather than guessed at.
      */
-    internal fun rootStripper(entries: List<TakeoutEntry>): (String) -> String? {
-        val segmented = entries.map { entry ->
-            entry.path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
-        }
-        val hasGooglePhotos = segmented.any { segments ->
-            segments.any { it.equals("Google Photos", ignoreCase = true) }
-        }
-        if (hasGooglePhotos) {
-            return { path ->
-                val segments = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
-                val index = segments.indexOfFirst {
-                    it.equals("Google Photos", ignoreCase = true)
+    private fun detectRoots(sources: List<TakeoutSourceScan>): Roots {
+        val photosRoots = mutableSetOf<List<String>>()
+        var knownRoot = false
+        val evidenceDirectories = mutableSetOf<List<String>>()
+        val sidecarsByDirectory = mutableMapOf<String, MutableList<String>>()
+        val albumMetadataDirectories = mutableSetOf<String>()
+        val albumTitles = mutableMapOf<String, String>()
+
+        // Per-directory media/sidecar inventory across all parts.
+        val mediaByDirectory = mutableMapOf<List<String>, MutableList<String>>()
+        val sidecarNamesByDirectory = mutableMapOf<List<String>, MutableList<String>>()
+        for (source in sources) {
+            for (entry in source.entries) {
+                val segments = segmentsOf(entry.path)
+                if (segments.isEmpty()) continue
+                val directory = segments.dropLast(1)
+                val name = segments.last()
+                when {
+                    isMediaName(name) ->
+                        mediaByDirectory.getOrPut(directory) { mutableListOf() } += name
+
+                    SidecarPairing.isSidecarName(name) -> {
+                        sidecarNamesByDirectory.getOrPut(directory) { mutableListOf() } += name
+                        sidecarsByDirectory.getOrPut(
+                            directory.joinToString("/")
+                        ) { mutableListOf() } += entry.path
+                    }
+
+                    SidecarPairing.isAlbumMetadataName(name) -> {
+                        val body = source.jsonBodies[entry.path]
+                        val title = body?.let(TakeoutSidecarParser::albumTitle)
+                        if (title != null) {
+                            albumMetadataDirectories += directory.joinToString("/")
+                            albumTitles[directory.joinToString("/")] = title
+                            evidenceDirectories += directory
+                        }
+                    }
                 }
-                if (index < 0) {
-                    null
-                } else {
-                    segments.drop(index + 1).joinToString("/").takeIf { it.isNotEmpty() }
+                val gpIndex = segments.indexOfFirst {
+                    it.lowercase() in googlePhotosNames
+                }
+                if (gpIndex >= 0 && gpIndex < segments.lastIndex) {
+                    photosRoots += segments.subList(0, gpIndex + 1)
+                    knownRoot = true
                 }
             }
         }
-        val hasYearRoot = segmented.any { segments ->
-            val first = segments.firstOrNull().orEmpty()
-            yearFolder.matches(first) ||
-                    first.equals("Archive", ignoreCase = true) ||
-                    first.equals("Trash", ignoreCase = true)
+
+        for ((directory, media) in mediaByDirectory) {
+            if (directory.isEmpty()) continue
+            val sidecars = sidecarNamesByDirectory[directory].orEmpty()
+            val pairedByName = media.any { name ->
+                sidecars.any { it.startsWith("$name.", ignoreCase = true) ||
+                        it.startsWith(name, ignoreCase = true) }
+            }
+            // A bare year in a folder name is not proof (Drive has those);
+            // the "Photos from YYYY" shape or paired sidecars are.
+            val yearLike = yearFolder.matches(directory.last().trim())
+            if (pairedByName || yearLike) evidenceDirectories += directory
         }
-        val shallowMediaOnly = segmented.isNotEmpty() && segmented.all { segments ->
+
+        // A parent shared by 2+ evidence folders is the Photos root, so
+        // sibling folders whose sidecars are in another part still count.
+        // A lone evidence folder under "Takeout" does not promote the whole
+        // export (other products live there too).
+        val evidenceParents = evidenceDirectories
+            .filter { it.size >= 2 }
+            .groupingBy { it.dropLast(1) }
+            .eachCount()
+        for ((parent, count) in evidenceParents) {
+            if (count >= 2 || parent.last().lowercase() in googlePhotosNames) {
+                photosRoots += parent
+            }
+        }
+        // Year folder at the top: the source root itself is the Photos folder.
+        val extractedRoot =
+            evidenceDirectories.any { it.size == 1 && isYearFolder(it.single()) }
+        if (extractedRoot) {
+            photosRoots += emptyList()
+        }
+
+        val allSegments = sources.flatMap { source ->
+            source.entries.map { segmentsOf(it.path) }
+        }
+        val shallow = allSegments.isNotEmpty() && allSegments.all { segments ->
             segments.size <= 2 &&
                     (isMediaName(segments.last()) ||
                             segments.last().endsWith(".json", ignoreCase = true))
         }
-        if (hasYearRoot || shallowMediaOnly) {
-            return { path ->
-                path.replace('\\', '/').trim('/').takeIf { it.isNotEmpty() }
-            }
-        }
-        return { null }
+
+        return Roots(
+            photosRoots = photosRoots.sortedByDescending { it.size },
+            // Extracted/shallow layouts: unknown folders are albums, as
+            // before. Only evidence-detected localized roots need the
+            // metadata.json test to tell albums from year folders.
+            knownRoot = knownRoot || extractedRoot || shallow,
+            evidenceDirectories = evidenceDirectories,
+            shallowSources = shallow,
+            sidecarsByDirectory = sidecarsByDirectory,
+            albumMetadataDirectories = albumMetadataDirectories,
+            albumTitles = albumTitles
+        )
     }
+
+    /** "Photos from 2023", localized variants, Bengali digits included. */
+    internal fun isYearFolder(name: String): Boolean {
+        val ascii = name.map { char ->
+            if (char in '০'..'৯') ('0' + (char - '০')) else char
+        }.joinToString("")
+        return yearFolder.matches(ascii.trim()) ||
+                yearInName.containsMatchIn(ascii)
+    }
+
+    private val yearInName = Regex("""(?<!\d)(19|20)\d{2}(?!\d)""")
+
+    private val googlePhotosNames = setOf(
+        "google photos", "google fotos", "google foto", "google foto's",
+        "google fotoğraflar", "google фото", "google フォト", "google 포토",
+        "google 相簿", "google 相册", "google फ़ोटो", "google ফটো",
+        "গুগল ফটো", "صور google", "google الصور", "google zdjęcia",
+        "google foto's", "google fényképek", "google φωτογραφίες",
+        "google תמונות", "google รูปภาพ", "google ảnh", "google foto's"
+    )
+
+    private val archiveNames = setOf(
+        "archive", "archiv", "archivo", "arquivo", "archief", "আর্কাইভ",
+        "архив", "アーカイブ", "보관함", "存档", "封存"
+    )
+
+    private val trashNames = setOf(
+        "trash", "papierkorb", "papelera", "lixeira", "corbeille",
+        "prullenbak", "ট্র্যাশ", "корзина", "ゴミ箱", "휴지통", "回收站",
+        "垃圾桶", "çöp kutusu", "kosz"
+    )
+
+    internal fun segmentsOf(path: String): List<String> =
+        path.replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }
+
 
     private fun fileNameOf(path: String): String =
         path.replace('\\', '/').substringAfterLast('/')

@@ -1179,6 +1179,9 @@ A 15 GB library is about eight 2 GB parts. You do not need space for the whole l
     <string name="migrate_summary_archive_trash">%1$d archived · %2$d in Trash</string>
     <string name="migrate_summary_warnings">%1$d items without a metadata sidecar · %2$d unpaired sidecars</string>
     <string name="migrate_summary_unreadable">Could not read: %1$s</string>
+    <string name="migrate_summary_entries">Scanned %1$d entries inside the picked files · %2$d ignored (not Google Photos)</string>
+    <string name="migrate_summary_zero_hint">No Google Photos media was recognized in these files. The parts containing Google Photos may not be selected, or the export may be incomplete. Check that every downloaded part is picked.</string>
+    <string name="migrate_summary_zero_folders">Folders found inside: %1$s</string>
     <string name="migrate_summary_space">Free space %1$s · working window about %2$s · largest file %3$s</string>
     <string name="migrate_summary_space_low">Free space is tight. The import still works with a smaller window, but one very large file must fit on its own. Freeing space first is safer.</string>
     <string name="migrate_summary_target">Imports into the active drive, under Google Photos/Photos from YYYY. Switch drives first if this is the wrong one.</string>

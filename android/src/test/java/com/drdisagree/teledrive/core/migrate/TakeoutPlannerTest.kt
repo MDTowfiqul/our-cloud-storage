@@ -113,6 +113,107 @@ class TakeoutPlannerTest {
     }
 
     @Test
+    fun `unknown localized root is proven by sidecar evidence`() {
+        // Folder names in a language we do not list: paired sidecars and
+        // album metadata are the proof, not the name.
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Takeout/FotosXYZ/Jahr 2023/IMG_1.jpg", 100L, null),
+                        Triple(
+                            "Takeout/FotosXYZ/Jahr 2023/IMG_1.jpg.json",
+                            50L,
+                            sidecarJson("IMG_1.jpg")
+                        ),
+                        Triple("Takeout/FotosXYZ/Urlaub/IMG_1.jpg", 100L, null),
+                        Triple(
+                            "Takeout/FotosXYZ/Urlaub/metadata.json",
+                            40L,
+                            """{"albumData":{"title":"Urlaub"}}"""
+                        ),
+                        Triple("Takeout/Drive/IMG_9.jpg", 100L, null)
+                    )
+                )
+            )
+        )
+        assertEquals(2, plan.items.size)
+        assertEquals(listOf("Urlaub"), plan.albumNames)
+        assertEquals(1, plan.albumOccurrences)
+        // Drive photo without sidecar evidence stays ignored.
+        assertEquals(1, plan.ignoredEntries)
+        assertEquals(5, plan.totalEntries)
+    }
+
+    @Test
+    fun `other products only is zero with diagnostics`() {
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Takeout/Mail/messages.mbox", 999L, null),
+                        Triple("Takeout/Drive/report.pdf", 100L, null),
+                        Triple("Takeout/Drive/photo.jpg", 100L, null)
+                    )
+                )
+            )
+        )
+        assertEquals(0, plan.items.size)
+        assertEquals(3, plan.ignoredEntries)
+        assertEquals(3, plan.totalEntries)
+        assertTrue(plan.topFolders.any { it.startsWith("Takeout/Mail") })
+        assertTrue(plan.topFolders.any { it.startsWith("Takeout/Drive") })
+    }
+
+    @Test
+    fun `sidecar in another part still pairs`() {
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple(
+                            "Takeout/Google Photos/Photos from 2023/IMG_1.jpg",
+                            100L,
+                            null
+                        )
+                    ),
+                    sourceIndex = 0
+                ),
+                scanOf(
+                    listOf(
+                        Triple(
+                            "Takeout/Google Photos/Photos from 2023/IMG_1.jpg.json",
+                            50L,
+                            sidecarJson("IMG_1.jpg", favorited = true)
+                        )
+                    ),
+                    sourceIndex = 1
+                )
+            )
+        )
+        assertEquals(1, plan.items.size)
+        assertEquals(0, plan.missingSidecars)
+        assertEquals(0, plan.unpairedSidecars)
+        assertTrue(plan.items.single().sidecar?.favorited == true)
+    }
+
+    @Test
+    fun `no prefix nested photos folder still plans`() {
+        val plan = TakeoutPlanner.plan(
+            listOf(
+                scanOf(
+                    listOf(
+                        Triple("Google Photos/Photos from 2024/IMG_9.jpg", 10L, null),
+                        Triple("Google Photos/Trip/IMG_9.jpg", 10L, null)
+                    )
+                )
+            )
+        )
+        assertEquals(2, plan.items.size)
+        assertEquals(listOf("Trip"), plan.albumNames)
+    }
+
+    @Test
     fun `missing sidecar warns but still plans`() {
         val plan = TakeoutPlanner.plan(
             listOf(

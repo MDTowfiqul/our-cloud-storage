@@ -40,13 +40,24 @@ class TakeoutZipReader(
         onProgress: (entriesSeen: Int) -> Unit = {},
         // Generic archive imports have no sidecars; skip reading JSON bodies.
         readJsonBodies: Boolean = true
-    ): TakeoutSourceScan? {
+    ): Result<TakeoutSourceScan> {
         val real = sourceAccess.realFile(info.reference)
-        return if (real != null) {
+        val result = if (real != null) {
             scanZipFile(real, sourceIndex, onProgress, readJsonBodies)
         } else {
-            val stream = sourceAccess.openStream(info.reference) ?: return null
+            val stream = sourceAccess.openStream(info.reference)
+                ?: return Result.failure(
+                    IllegalStateException("could not open the file")
+                )
             stream.use { scanZipStream(it, sourceIndex, onProgress, readJsonBodies) }
+        }
+        // A zip with no entries is a failed/incomplete download, not an
+        // empty library: surface it instead of a silent zero scan.
+        return result.mapCatching { scan ->
+            require(scan.entries.isNotEmpty()) {
+                "no entries found in zip — the download may be incomplete"
+            }
+            scan
         }
     }
 
@@ -55,7 +66,7 @@ class TakeoutZipReader(
         sourceIndex: Int,
         onProgress: (Int) -> Unit,
         readJsonBodies: Boolean
-    ): TakeoutSourceScan? = runCatching {
+    ): Result<TakeoutSourceScan> = runCatching {
         ZipFile(file).use { zip ->
             val entries = mutableListOf<TakeoutEntry>()
             val jsonBodies = mutableMapOf<String, String>()
@@ -79,14 +90,14 @@ class TakeoutZipReader(
             }
             TakeoutSourceScan(sourceIndex, entries, jsonBodies)
         }
-    }.onFailure { SafeLog.w(TAG, "Zip scan failed for ${file.name}", it) }.getOrNull()
+    }.onFailure { SafeLog.w(TAG, "Zip scan failed for ${file.name}", it) }
 
     private fun scanZipStream(
         stream: InputStream,
         sourceIndex: Int,
         onProgress: (Int) -> Unit,
         readJsonBodies: Boolean
-    ): TakeoutSourceScan? = runCatching {
+    ): Result<TakeoutSourceScan> = runCatching {
         val entries = mutableListOf<TakeoutEntry>()
         val jsonBodies = mutableMapOf<String, String>()
         ZipInputStream(stream.buffered()).use { zip ->
@@ -121,7 +132,7 @@ class TakeoutZipReader(
             }
         }
         TakeoutSourceScan(sourceIndex, entries, jsonBodies)
-    }.onFailure { SafeLog.w(TAG, "Streamed zip scan failed", it) }.getOrNull()
+    }.onFailure { SafeLog.w(TAG, "Streamed zip scan failed", it) }
 
     /** An extracted tree: entries are the files themselves, sidecars read in place. */
     fun scanFiles(

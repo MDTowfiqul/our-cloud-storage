@@ -24,7 +24,11 @@ data class TakeoutScanSummary(
     val unreadableSources: List<String>,
     val freeBytes: Long,
     val stagingWindowBytes: Long,
-    val largestFileBytes: Long
+    val largestFileBytes: Long,
+    /** All entries seen, recognized or not; shown so a zero is never silent. */
+    val totalEntries: Int = 0,
+    /** Most common top folders inside the sources, for zero diagnosis. */
+    val topFolders: List<String> = emptyList()
 ) {
     val mediaCount: Int get() = photoCount + videoCount
 

@@ -100,6 +100,9 @@ import com.drdisagree.teledrive.resources.migrate_step_summary
 import com.drdisagree.teledrive.resources.migrate_summary_albums
 import com.drdisagree.teledrive.resources.migrate_summary_archive_trash
 import com.drdisagree.teledrive.resources.migrate_summary_dates
+import com.drdisagree.teledrive.resources.migrate_summary_entries
+import com.drdisagree.teledrive.resources.migrate_summary_zero_folders
+import com.drdisagree.teledrive.resources.migrate_summary_zero_hint
 import com.drdisagree.teledrive.resources.migrate_summary_duplicates
 import com.drdisagree.teledrive.resources.migrate_summary_in_drive
 import com.drdisagree.teledrive.resources.migrate_summary_media
@@ -439,6 +442,27 @@ private fun SummaryStep(state: MigrateUiState, viewModel: MigrateViewModel) {
             summary.unpairedSidecars
         )
     )
+    Text(
+        stringResource(
+            Res.string.migrate_summary_entries,
+            summary.totalEntries,
+            summary.ignoredEntries
+        )
+    )
+    if (summary.mediaCount == 0) {
+        Text(
+            stringResource(Res.string.migrate_summary_zero_hint),
+            color = MaterialTheme.colorScheme.error
+        )
+        if (summary.topFolders.isNotEmpty()) {
+            Text(
+                stringResource(
+                    Res.string.migrate_summary_zero_folders,
+                    summary.topFolders.joinToString(", ")
+                )
+            )
+        }
+    }
     if (summary.unreadableSources.isNotEmpty()) {
         Text(
             stringResource(

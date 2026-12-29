@@ -6,6 +6,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -120,7 +121,7 @@ class TakeoutFixtureTest {
         val (part1, part2) = fixtureZips()
         val reader = TakeoutZipReader(access)
         val scans = listOf(part1, part2).mapIndexed { index, file ->
-            reader.scanZip(access.describe(file.absolutePath)!!, index)!!
+            reader.scanZip(access.describe(file.absolutePath)!!, index).getOrThrow()
         }
         return TakeoutPlanner.plan(scans)
     }
@@ -229,5 +230,58 @@ class TakeoutFixtureTest {
         )
         assertEquals(4_096L, (results["a"] as ExtractResult.Staged).sizeBytes)
         assertEquals(256L, (results["b"] as ExtractResult.Staged).sizeBytes)
+    }
+
+    @Test
+    fun `unreadable and empty zips are errors, never silent zero`() {
+        val access = FileSourceAccess()
+        val reader = TakeoutZipReader(access)
+        val notZip = File(temp.root, "not-a-zip.zip")
+        notZip.writeBytes(ByteArray(512) { 3 })
+        val corrupt = reader.scanZip(access.describe(notZip.absolutePath)!!, 0)
+        assertTrue(corrupt.isFailure)
+
+        val empty = writeZip("empty.zip", emptyList())
+        val emptyResult = reader.scanZip(access.describe(empty.absolutePath)!!, 0)
+        assertTrue(emptyResult.isFailure)
+        assertTrue(
+            emptyResult.exceptionOrNull()?.message?.contains("no entries") == true
+        )
+
+        // Streamed path must fail the same way (ZipInputStream alone would
+        // happily report zero entries for garbage).
+        val streamed = TakeoutZipReader(StreamOnlySourceAccess(access))
+        assertTrue(
+            streamed.scanZip(access.describe(notZip.absolutePath)!!, 0).isFailure
+        )
+        assertFalse(
+            streamed.scanZip(access.describe(empty.absolutePath)!!, 0).isSuccess
+        )
+    }
+
+    @Test
+    fun `localized takeout layout plans through the real reader`() {
+        val access = FileSourceAccess()
+        val root = "Takeout/Google \u09ab\u099f\u09cb"
+        val part = writeZip(
+            "takeout-localized.zip",
+            listOf(
+                "$root/\u09e8\u09e6\u09e8\u09e9 \u09b8\u09be\u09b2\u09c7\u09b0 \u099b\u09ac\u09bf/IMG_1.jpg" to ByteArray(100) { 1 },
+                "$root/\u09e8\u09e6\u09e8\u09e9 \u09b8\u09be\u09b2\u09c7\u09b0 \u099b\u09ac\u09bf/IMG_1.jpg.json" to
+                        sidecar("IMG_1.jpg", 1_672_531_200).toByteArray(),
+                "$root/Family/IMG_1.jpg" to ByteArray(100) { 1 },
+                "$root/Family/metadata.json" to
+                        """{"albumData":{"title":"Family"}}""".toByteArray(),
+                "Takeout/Mail/messages.mbox" to ByteArray(999) { 2 }
+            )
+        )
+        val reader = TakeoutZipReader(access)
+        val scan = reader.scanZip(access.describe(part.absolutePath)!!, 0).getOrThrow()
+        val plan = TakeoutPlanner.plan(listOf(scan))
+        assertEquals(2, plan.items.size)
+        assertEquals(1, plan.albumOccurrences)
+        assertEquals(1, plan.ignoredEntries)
+        assertEquals(5, plan.totalEntries)
+        assertTrue(plan.topFolders.any { it.startsWith("Takeout/Mail") })
     }
 }
