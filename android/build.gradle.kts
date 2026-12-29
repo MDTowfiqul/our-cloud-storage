@@ -87,19 +87,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    testOptions {
-        unitTests.all {
-            // CI logs are the only window into a red run: name every test
-            // and print full failure stack traces there.
-            testLogging {
-                events("passed", "skipped", "failed")
-                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-                showCauses = true
-                showStackTraces = true
-                showStandardStreams = true
-            }
-        }
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -213,4 +200,16 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.tooling.preview)
+}
+
+// CI logs are the only window into a red run: name every test and print
+// full failure stack traces there.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("passed", "skipped", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showStackTraces = true
+        showStandardStreams = true
+    }
 }
