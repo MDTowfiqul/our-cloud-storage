@@ -405,7 +405,7 @@ object TakeoutPlanner {
         val extractedRoot =
             evidenceDirectories.any { it.size == 1 && isYearFolder(it.single()) }
         if (extractedRoot) {
-            photosRoots += emptyList()
+            photosRoots.add(emptyList())
         }
 
         val allSegments = sources.flatMap { source ->
